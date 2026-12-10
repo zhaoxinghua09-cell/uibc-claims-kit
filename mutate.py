@@ -43,6 +43,7 @@ MUTANTS = {
         "always-refuse": ('    why.append("1 shape: ok")',
                           '    return False, ["1 shape: ok"], "none"\n    why.append("1 shape: ok")'),
         "ignore-actor": ('    if actor in snap.get("maintainers", []):', '    if False:'),
+        "env-not-detected": ('    env = env or detect_env()', '    env = env or "cp313-linux-x86_64"'),
         "sig-always-ok": ('    state, detail = verify_row_signature(line, m, keys_file=keys_file,\n'
                           '                                         keys_history=keys_history, ran_at=m.group("ran_at"))',
                           '    state, detail = "ok", "mutant"'),
