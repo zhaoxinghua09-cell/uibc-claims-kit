@@ -402,3 +402,20 @@ Self-test case 23 asserts emit == detect_env(), carries this `cpXY`, and names t
 
 What it still does not prove: that the other machine was what its tag says. A forger types the
 tag. Detection only binds the default path.
+
+## 0.7.2 — `env` was a string we typed, not a fact we read
+
+Emitting a receipt on a Windows box printed `env=cp313-linux-x86_64`. The tag came from a
+literal default in `expected_line()`, not from the interpreter that ran. `env` is the field that
+exists so two runs can be told apart, and nothing in 23 self-test cases compared it to reality.
+
+Fix: `detect_env()` reads `sys.version_info`, `sys.platform`, `platform.machine()`; `--env`
+defaults to `None`. Shape accepts `cp[0-9]{1,3}` and the OS token `win32`, so a real Windows
+tag is not rejected on shape; the 3.8 floor now parses the tag instead of failing to parse it.
+Self-test case 24 asserts emit == detect_env() == this interpreter. Mutant `env-not-detected`
+restores the literal and is killed by that case.
+
+Also recorded: this file was briefly clobbered by a session working from a stale snapshot
+(it wrote a 0.3.3 gate over 0.7.0 and then restored to a pre-`#3` copy, dropping the
+path-escape guard). The guard is back in this version — `escapes the kit dir` — and
+`cases_ext.py` case 5 covers it. Two sessions writing one repo is the actual hazard here.
