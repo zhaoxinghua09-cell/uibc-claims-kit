@@ -73,6 +73,19 @@ rc, out = run(k, "--check-ledger", lp)
 cases.append(("non-JSON ledger row -> refused by line number", rc == 1 and "not JSON" in out, out))
 shutil.rmtree(d, ignore_errors=True)
 
+# 5 index declares a path outside the kit
+d, k = tmpcopy()
+outside = os.path.join(d, "escape.txt")
+open(outside, "w", encoding="utf-8", newline="\n").write("not part of the kit\n")
+ip = os.path.join(k, "index.json")
+ix = json.load(open(ip, encoding="utf-8"))
+ix["files"] = list(ix["files"]) + [{"path": "../escape.txt",
+                                    "sha256": hashlib.sha256(open(outside, "rb").read()).hexdigest()}]
+open(ip, "w", encoding="utf-8", newline="\n").write(json.dumps(ix, ensure_ascii=False, indent=2) + "\n")
+rc, out = run(k, "--line", base_line, "--actor", "outside-runner")
+cases.append(("index path outside the kit -> refused", rc == 1 and "escapes the kit dir" in out, out))
+shutil.rmtree(d, ignore_errors=True)
+
 ok = 0
 for name, passed, out in cases:
     ok += 1 if passed else 0
