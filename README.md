@@ -180,3 +180,49 @@ not a new idea: mutation scoring is standard, and the neighbouring bench applies
 own checker. What is new here is that it is applied to **the receipt gate itself**, which is
 the part that decides what counts as evidence. A gate nobody has tried to break is a gate
 whose green means nothing.
+
+## 0.4.0 — the kit now says what it did **not** look at
+
+Every earlier version answered one question per record: *is this claim in a shape someone
+else could check?* None of them could answer the question a reader asks next: **what did you
+leave out?** Forty-eight well-formed records prove nothing about the two hundred that were
+never written. Counting what you happened to bring is the oldest way to look complete while
+being partial.
+
+So the universe is now a file, fixed **before** the run and pinned to the corpus digest:
+
+    python coverage.py --check        # universe.json against vectors/
+    python coverage.py --selftest     # 12 cases
+
+| verdict | meaning |
+|---|---|
+| `COVERED` | every promised id has a record, and every one of those records is clean |
+| `COVERED-NOT-CLEAN` | every promised id has a record; some of them are `ABSENT`/`REFUSE`. Looked at, and the answer is no — coverage is not a tick |
+| `INCOMPLETE_COVERAGE` | at least one promised id has no record; the missing ids are named |
+| `REFUSE(reason)` | the comparison itself is untrustworthy: `duplicate_id`, `duplicate_record`, `corpus_drift` |
+| `NO_UNIVERSE` | nothing was promised. An empty universe and an unreadable one print differently from a pass |
+
+`corpus_drift` is the one worth arguing about: the universe pins
+`corpus_digest=sha256:3d9a8b32ffd437fe…`, the same digest `runner.py` prints. If the corpus
+changes after the promise was made, coverage is refused rather than recomputed — otherwise
+"we covered everything" can be kept true by deleting the records that failed.
+
+On our own ledger (window 2026-12-08 → 2026-12-10, 16 claims):
+
+    uibc-coverage v1 kit=0.4.0 universe=907dfbb90e79f397 claims=16 covered=16 missing=0
+      absent=1 refused=8 outside_universe=32 verdict=COVERED-NOT-CLEAN
+
+Sixteen out of sixteen looked at. One absent (`led-363`, the three replies with no text), eight
+refused — five of them records where we cite ourselves. **The kit's own ledger is fully
+covered and not clean, and it says so in one line.** That is the intended output, not a bug.
+
+Mutants three more (`python mutate.py` → 6/6): `cov-always-covered`, `cov-absent-clean`,
+`cov-ignore-drift`. Each is killed by a case in `coverage.py --selftest`; if one survived, the
+coverage number would be decorative.
+
+Vectors are untouched, so the evaluated-set digest is still `sha256:3d9a8b32ffd437fe…` and
+`python runner.py` still prints 48 records / 48 checks. The change is in the gate, not the
+records.
+
+**Still 0**: outside parties who have run this. Coverage makes our own gaps visible; it does
+not make a stranger appear.

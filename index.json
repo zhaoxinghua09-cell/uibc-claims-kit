@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.3.1",
+  "kit_version": "0.4.0",
   "frozen": true,
-  "supersedes": "0.3.0",
+  "supersedes": "0.3.1",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -50,5 +50,12 @@
   ],
   "receipt_gate": "receipt_check.py v3 -- judged_against + ran_at + env; refuses future dates, dates before the freeze, and interpreters that do not exist",
   "frozen_at": "2026-12-10",
-  "gate_selftest": "receipt_check.py --selftest 14 cases; cases_ext.py 4 cases; mutate.py 3 mutants"
+  "gate_selftest": "receipt_check.py --selftest 14 cases; cases_ext.py 4 cases; coverage.py --selftest 12 cases; mutate.py 6 mutants",
+  "coverage_gate": "coverage.py v1 -- universe.json is fixed before the run and pinned to the corpus digest; omissions are INCOMPLETE_COVERAGE, ABSENT/REFUSE is COVERED-NOT-CLEAN, a drifted corpus is refused",
+  "coverage_selftest": "coverage.py --selftest 12 cases; mutate.py 6 mutants (3 receipt, 3 coverage)",
+  "sha256_extra": {
+    "coverage.py": "7d2cea906ff7603f4f2384165004c938b7ac03cff01305eeb46ac834d6412f5f",
+    "universe.json": "907dfbb90e79f39715e7970444f19bb939c83fc6cf787e34a0dcee1e5a8c88bb",
+    "mutate.py": "dcad1af3d48a45ca1ab66f539faf80216c302be06dc812385397fd0a0fd47882"
+  }
 }
