@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UIBC claims kit — reference runner (v0.6.0).
+"""UIBC claims kit — reference runner (v0.7.2).
 
 What this checks: a *claim record* — the thing a seat wants counted as evidence —
 against four rules taken from our own doctrine, and nothing else. It does not
