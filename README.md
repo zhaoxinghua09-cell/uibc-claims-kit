@@ -1,26 +1,45 @@
-# UIBC claims kit v0.1.2 (frozen)
+# UIBC claims kit v0.6.0 (frozen)
 
 A small, offline, reproducible test bench for one narrow thing: **whether a claim record is in a shape where someone else could check it.**
 
 It does not test whether a claim is true. It tests the five ways a claim can look like evidence and not be evidence, and it refuses to call the absence of evidence a pass.
 
-v0.1.2 supersedes v0.1.1 and is **frozen**. v0.1.1 stays runnable and its digest stays as published. New work goes in v0.1.3.
+The corpus version is the one in `index.json` (`kit_version`; currently `0.6.0`). Individual tools print their own build version. `index.json` is authoritative for the corpus; the section headings below are the release history.
 
 ## Run it
 
-    python runner.py            # whole corpus
-    python runner.py --verbose  # per-record lines
-    python controls.py .        # clean run + two negative controls
+    python runner.py                  # corpus: five rules, 48 records, digest self-check
+    python runner.py --verbose        # per-record lines
+    python coverage.py --check        # universe.json against vectors/ (rc 0 clean, rc 2 looked-at-and-no)
+    python receipt_check.py --selftest
+    python cases_ext.py               # four adversarial cases, each in a throwaway copy
+    python coverage.py --selftest
+    python test_ed25519.py            # RFC 8032 vectors, interop, nine tamper cases
+    python mutate.py                  # ten mutants; a survivor fails the run
 
 No network, no dependencies beyond CPython 3.8+.
 
-## Measured on 2026-12-10
+### Cloning on Windows
 
-    CONFORMANCE OK: 5 files, 48 records, 48 checks, sha256:23ac316a56aba81c1e99eec22cd54d730a12f859b8d60ff152d2407916a3f811
+The gate hashes exact file bytes, so a clone that rewrites line endings fails every vector with `bytes differ from index`. From 0.6.0 `.gitattributes` sets `* -text`, which keeps a default `git clone` byte-exact on Windows. If your clone predates it, clone with:
 
-    clean=True  byte-tamper-caught=True  label-forgery-caught=True
+    git -c core.autocrlf=false clone <url>
 
-## What changed from v0.1.1
+## Measured on 2026-12-10 (this tree, CPython 3.12, Windows)
+
+    runner.py             CONFORMANCE OK: 5 files, 48 records, 48 checks,
+                          sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d
+    receipt_check.py      21/21 selftest
+    cases_ext.py          4/4 extended cases
+    coverage.py           12/12 self-test
+    test_ed25519.py       1/1
+    mutate.py             10/10 mutants killed
+    coverage.py --check   claims=16 covered=16 missing=0 absent=1 refused=8
+                          outside_universe=32 verdict=COVERED-NOT-CLEAN
+
+## Changelog
+
+### 0.1.2 — the four run-URL records carry pinned bytes
 
 The four records that came back `ABSENT` in v0.1.1 because they carried only a run URL now carry **pinned bytes**: the platform's own answer, fetched with the API, reduced to one line and hashed.
 
@@ -31,6 +50,7 @@ Four runs, four lines, four hashes. The claim "CI is green" is now checkable aga
 Family 4 went from 14 to 16 records: `ACCEPT` 3 → 7, `ABSENT` 4 → 1.
 
 The one left `ABSENT` is 363 — the three replies that still have no text from Muse. It stays absent because it still is.
+
 
 ## Verdicts (closed set)
 
@@ -69,7 +89,7 @@ Two of the seven `ACCEPT` still rest on outside artefacts (the AER-1 output, Git
 1. **Change one byte** → the hash gate stops the run.
 2. **Change a label** — flip `bind-02` from `REFUSE/no_binding` to `ACCEPT`, then forge `index.json` (per-file hashes *and* the evaluated-set digest) so the gate passes → the runner still reads the record's shape and reports `CONFORMANCE FAILED: bind-02: expected ACCEPT/None, got REFUSE/no_binding`.
 
-Both red on 2026-12-10.
+Both red on 2026-12-10. The automated version of this is `python mutate.py`, which breaks the gate ten ways in throwaway copies and fails if any mutant survives.
 
 ## What this kit does not do
 
@@ -80,14 +100,23 @@ Both red on 2026-12-10.
 
 ## Files
 
-    runner.py       five rules, closed verdict set, digest self-check
-    controls.py     clean run + byte tamper + label forgery
-    index.json      manifest: counts, per-file sha256, evaluated-set digest, algorithm
+    runner.py         five rules, closed verdict set, digest self-check
+    coverage.py       committed universe vs corpus: covered / missing / corpus_drift
+    receipt_check.py  receipt gate v3: actor, list digest, ran_at, env, signature, key birth
+    cases_ext.py      four adversarial cases, each in a throwaway copy
+    mutate.py         ten mutants: a surviving mutant fails the run
+    ed25519_ref.py    RFC 8032 5.1 in pure standard library (not constant time)
+    test_ed25519.py   RFC vectors, interop both directions, nine tamper cases
+    index.json        manifest: counts, per-file sha256, evaluated-set digest, algorithm
+    universe.json     the claims promised before the run, pinned to the corpus digest
     vectors/1-binding.json
     vectors/2-absence.json
     vectors/3-self-format.json
     vectors/4-ledger-real.json
     vectors/5-numbers.json
+    trust/            maintainer list + dated histories; keyring + dated key history
+    .github/          issue form for an outside receipt, receipt-check, kit-ci
+    .gitattributes    byte-exact checkout (macOS/Linux/Windows all hash the same)
 
 ## 0.2.0 — the row remembers which maintainer list judged it
 
