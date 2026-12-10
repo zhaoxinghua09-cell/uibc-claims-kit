@@ -208,3 +208,25 @@ Python 2 runner gets the honest reason (`below the kit floor 3.8`) instead of a 
 
 Two of them (`ignore-actor`, `env-floor-dropped`) are killed only by the self-test; the four
 `cases_ext.py` cases do not touch those behaviours. Reported, not hidden.
+
+## 0.3.3 — the `env` field was a string we typed, not a fact we read
+
+Emitting a receipt on a Windows box printed `env=cp313-linux-x86_64`. The tag came from a
+literal default, not from the interpreter that ran. Every row this kit ever emitted therefore
+carried an environment nobody measured — and `env` is the field I added in 0.3.0 precisely so
+two runs could be told apart.
+
+It is the third instance of one mistake in three versions: 0.3.1 shipped a regex that could
+not match the interpreter it ran on; 0.3.2 shipped a version floor that unreachable input
+could never reach; 0.3.3 finds a measured-looking field that was typed. **A field that is typed
+is not a field that is checked**, and a suite that never compares it to reality will not say so.
+
+Fix: `detect_env()` reads `sys.version_info`, `sys.platform` and `platform.machine()`; the
+`--env` default is `None`, so the only way to get a tag is to detect it or state it. The
+self-test now asserts that what `--emit` prints equals what `detect_env()` returns, that it
+carries this interpreter's `cpXY`, and that its OS token is this `sys.platform`. Seventh mutant
+`env-not-detected` restores the hardcoded literal; it is killed by that assertion.
+
+What this still cannot do: prove the stranger's machine was what the tag says. Detection only
+guarantees the row was produced by *some* interpreter that called `detect_env()` — a forger
+can type the tag by hand. The floor and the shape are the only teeth; the rest is a claim.
