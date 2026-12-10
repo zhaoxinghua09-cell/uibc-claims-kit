@@ -45,7 +45,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-KIT_VERSION = "0.6.0"
+KIT_VERSION = "0.7.2"
 
 COVERED = "COVERED"
 NOT_CLEAN = "COVERED-NOT-CLEAN"
