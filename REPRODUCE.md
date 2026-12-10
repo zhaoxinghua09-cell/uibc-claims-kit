@@ -34,6 +34,17 @@ Two of those lines surprise people, and both are correct:
 * **mutations run the suite eleven times** with deliberate bugs injected. It takes a minute. If
   you are in a hurry, `python check_all.py --skip-mutate`.
 
+## 2.1 The same tree on a Linux box
+
+Measured 2026-12-11 from the tarball of `d8eb45f`, Linux x86_64 (kernel 6.6.95, glibc 2.35),
+CPython 3.12.11: the same seven lines, the same digest `3d9a8b32...`, the same final line
+`kit=0.7.2  7/7 gates returned their documented answer`, exit 0.
+
+So the counts are a property of the tree, not of the operating system. If your numbers differ,
+look at which commit you got before looking at your machine.
+
+This was still run by us, on a second machine — it is not the outside run the count at 0 refers to.
+
 ## 3. Check one receipt row by hand
 
 A row looks like this, all on one line:
