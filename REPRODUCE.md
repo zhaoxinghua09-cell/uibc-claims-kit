@@ -17,14 +17,14 @@ the commit you got: `git -C uibc-claims-kit rev-parse HEAD`.)
 
 Expected, on the commits this README describes:
 
-      records          ok (rc=0)     CONFORMANCE OK: ... 48 records, 48 checks
+      records          ok (rc=0)     SHAPE CHECK: ... 48 records, 48 checks
       coverage         ok (rc=2)     ...ids outside the universe; the verdict line above is COVERED-NOT-CLEAN
       receipt gate     ok (rc=0)     23/23 selftest
       receipt extended ok (rc=0)     5/5 extended cases
       coverage gate    ok (rc=0)     coverage self-test 12/12
       ed25519          ok (rc=0)     ed25519: 22/22 checks ok
       mutations        ok (rc=0)     11/11 mutants killed
-    kit=0.7.2  7/7 gates green
+    kit=0.7.2  7/7 gates returned their documented answer
 
 Two of those lines surprise people, and both are correct:
 

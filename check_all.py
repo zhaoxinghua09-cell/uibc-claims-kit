@@ -54,7 +54,7 @@ def main():
         for name, state, detail in rows:
             print("  %-16s %-14s %s" % (name, state, detail))
     n_ok = len([r for r in rows if r[1].startswith("ok")])
-    print("kit=%s  %d/%d gates green%s" % (
+    print("kit=%s  %d/%d gates returned their documented answer%s" % (
         _version(), n_ok, len(rows), "" if not bad else "  — SOMETHING IS RED"))
     return 0 if bad == 0 else 1
 
