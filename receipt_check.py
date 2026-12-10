@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAINT_FILE = os.path.join(HERE, "trust", "maintainers.json")
 MAINT_HISTORY = os.path.join(HERE, "trust", "maintainers-history.jsonl")
 KEYS_FILE = os.path.join(HERE, "trust", "keys.json")
+KEYS_HISTORY = os.path.join(HERE, "trust", "keys-history.jsonl")
 PAT = re.compile(
     r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
@@ -86,11 +87,37 @@ def history(path=None):
     return out
 
 
-def read_keys(keys_file=None):
+def read_keys(keys_file=None, keys_history=None):
+    """Current keys, each carrying when it was added.
+
+    `keys.json` alone would let a key be registered tomorrow and used to validate a row
+    written today — the same rewrite the maintainer list already had a defence against.
+    `keys-history.jsonl` is append-only and dated, so a key has a birth time. A row that
+    predates its key's birth is refused.
+    """
     keys_file = keys_file or KEYS_FILE
-    if not os.path.exists(keys_file):
-        return {}
-    return json.load(open(keys_file, encoding="utf-8"))
+    keys_history = keys_history or KEYS_HISTORY
+    out = {}
+    if os.path.exists(keys_file):
+        for k, v in json.load(open(keys_file, encoding="utf-8")).items():
+            out[k] = dict(v)
+            out[k].setdefault("added", None)
+    if os.path.exists(keys_history):
+        for ln in open(keys_history, encoding="utf-8"):
+            ln = ln.strip()
+            if not ln:
+                continue
+            row = json.loads(ln)
+            k = row.get("key")
+            if not k:
+                continue
+            out.setdefault(k, {})
+            out[k].update({"pub": row.get("pub", out[k].get("pub")),
+                           "holder": row.get("holder", out[k].get("holder")),
+                           "added": row.get("added")})
+            if row.get("revoked"):
+                out[k]["revoked"] = row.get("revoked")
+    return out
 
 
 def signed_body(line):
@@ -102,14 +129,16 @@ def signed_body(line):
     return SIG_SUFFIX.sub("", line.strip()).encode()
 
 
-def verify_row_signature(line, m, keys_file=None):
-    """(state, detail) where state is 'ok' | 'none' | 'unknown-key' | 'bad'."""
+def verify_row_signature(line, m, keys_file=None, keys_history=None, ran_at=None):
+    """(state, detail) where state is 'ok' | 'none' | 'unknown-key' | 'bad' | 'key-too-new'."""
     sig_hex, keyid = m.group("sig"), m.group("key")
     if not sig_hex:
         return "none", "absent — the row proves shape and arithmetic, not who wrote it"
-    keys = read_keys(keys_file)
+    keys = read_keys(keys_file, keys_history)
     if keyid not in keys:
         return "unknown-key", "key %s is not in trust/keys.json — an unregistered key proves nothing" % keyid
+    if keys[keyid].get("revoked"):
+        return "bad", "key %s was revoked at %s" % (keyid, keys[keyid]["revoked"])
     try:
         import ed25519_ref
     except Exception as e:
@@ -117,11 +146,16 @@ def verify_row_signature(line, m, keys_file=None):
     pub = bytes.fromhex(keys[keyid]["pub"])
     if not ed25519_ref.verify(bytes.fromhex(sig_hex), signed_body(line), pub):
         return "bad", "signature does not cover this row as written (key %s)" % keyid
-    return "ok", "key %s (%s)" % (keyid, keys[keyid].get("holder", "unknown holder"))
+    added, ran = keys[keyid].get("added"), ran_at
+    if added and ran and ran < added:
+        return "key-too-new", ("key %s was registered at %s, after this row claims to have run (%s) — "
+                               "a key cannot sign a row written before it existed" % (keyid, added, ran))
+    how = "registered %s" % added if added else "registration time unknown (no keys-history entry)"
+    return "ok", "key %s (%s, %s)" % (keyid, keys[keyid].get("holder", "unknown holder"), how)
 
 
 def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
-          keys_file=None, require_sig=False):
+          keys_file=None, require_sig=False, keys_history=None):
     """Returns (ok, rationale_list, standing)."""
     maint_file = maint_file or MAINT_FILE
     history_file = history_file or MAINT_HISTORY
@@ -206,8 +240,9 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
     else:
         why.append("11 list moved: no (list is %s)" % now_d)
 
-    state, detail = verify_row_signature(line, m, keys_file=keys_file)
-    if state == "bad" or state == "unknown-key":
+    state, detail = verify_row_signature(line, m, keys_file=keys_file,
+                                         keys_history=keys_history, ran_at=m.group("ran_at"))
+    if state in ("bad", "unknown-key", "key-too-new"):
         return False, why + ["12 signature: %s — refused" % detail], "none"
     if state == "none":
         if require_sig:
@@ -304,23 +339,34 @@ def selftest(kit_dir):
     tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
     json.dump({"t1": {"pub": test_pub, "holder": "selftest key"}}, tmp)
     tmp.close()
+
+    def hist_file(added):
+        f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+        f.write(json.dumps({"key": "t1", "pub": test_pub, "added": added,
+                            "holder": "selftest key", "version": 1}) + "\n")
+        f.close()
+        return f.name
+
+    early, late = hist_file("2026-12-10T00:00Z"), hist_file("2026-12-10T12:00Z")
     signed = sign_line(good, test_sk, "t1")
     sig_hex = signed.split("sig=")[1].split()[0]
     cases2 = [
-        ("signed by a registered key", signed, "outside-runner", True, False),
+        ("signed by a registered key", signed, "outside-runner", True, False, early),
         ("one character of the signature changed",
          signed.replace(sig_hex, sig_hex[:64] + ("0" if sig_hex[64] != "0" else "1") + sig_hex[65:]),
-         "outside-runner", False, False),
+         "outside-runner", False, False, early),
         ("row edited after signing",
-         signed.replace(after, "2026-12-10T10:30Z"), "outside-runner", False, False),
+         signed.replace(after, "2026-12-10T10:30Z"), "outside-runner", False, False, early),
         ("signed by an unregistered key",
-         signed.replace("key=t1", "key=nobody"), "outside-runner", False, False),
-        ("unsigned row, signature not required", good, "outside-runner", True, False),
-        ("unsigned row, signature required", good, "outside-runner", False, True),
+         signed.replace("key=t1", "key=nobody"), "outside-runner", False, False, early),
+        ("unsigned row, signature not required", good, "outside-runner", True, False, early),
+        ("unsigned row, signature required", good, "outside-runner", False, True, early),
+        ("key registered after the row ran", signed, "outside-runner", False, False, late),
     ]
     extra_ok = 0
-    for name, line, actor, want, need in cases2:
-        got, why, standing = check(line, actor, kit_dir, keys_file=tmp.name, require_sig=need)
+    for name, line, actor, want, need, hist in cases2:
+        got, why, standing = check(line, actor, kit_dir, keys_file=tmp.name,
+                                   require_sig=need, keys_history=hist)
         passed = (got == want)
         extra_ok += 1 if passed else 0
         print("  %-4s %-38s got=%-5s want=%-5s standing=%s"
@@ -328,7 +374,8 @@ def selftest(kit_dir):
         if not passed:
             for w in why:
                 print("        ", w)
-    os.unlink(tmp.name)
+    for f in (tmp.name, early, late):
+        os.unlink(f)
     ok = 0
     for name, line, actor, want in cases:
         got, why, standing = check(line, actor, kit_dir)

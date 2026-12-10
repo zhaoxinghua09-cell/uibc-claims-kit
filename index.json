@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.5.0",
+  "kit_version": "0.6.0",
   "frozen": true,
-  "supersedes": "0.4.1",
+  "supersedes": "0.5.0",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -56,20 +56,24 @@
   "sha256_extra": {
     "coverage.py": "7d2cea906ff7603f4f2384165004c938b7ac03cff01305eeb46ac834d6412f5f",
     "universe.json": "907dfbb90e79f39715e7970444f19bb939c83fc6cf787e34a0dcee1e5a8c88bb",
-    "mutate.py": "b519cca7e42ba572308b7e7e21b4c27ecfcfb746838523f6771a722ccc9e0ccb",
+    "mutate.py": "78563288e5207e0c0138b7ed6371a3e81d2cc80d81738a9e2078d234013014ea",
     ".github/ISSUE_TEMPLATE/outside-receipt.yml": "655eed7c17dab032925aedd0410d322a55604668d7bbc51a45858bb5a5bbb6fe",
     ".github/workflows/receipt-check.yml": "8d975efedf74ff416c8af59a2c3b768247ff5200b501396d1b5a2a98baa2c366",
     ".github/workflows/kit-ci.yml": "69d4a3f1a265f6897da8c7f0bff4edbfc99145c23b060ec0705e884c55dbfa44",
     "ed25519_ref.py": "b4e1b645b192706d817d082022106fde84c8a9f8ced6407417c8ed14047442ee",
     "test_ed25519.py": "3efe556808c8ce76224ce4b6324a77e1f14cccc50544c87df95b8e9d043dec45",
     "trust/keys.json": "10f1fe064092f21191a74076bba13677da7551d1ace7c831e914a5fabbea926f",
-    "receipt_check.py": "ddece00b99b5750d84f67b387355898ce9fbe0c82fa3a924522348f348bbcf31"
+    "receipt_check.py": "20c3934b6c20de89f3cdec9216cf6dd85659a6f2846fd2ff553516dea0009c88",
+    "trust/keys-history.jsonl": "90a7952277706fd85852833707ff9036361b8671707c7eccdd549b06a51ea126"
   },
   "outside_entry": "issue form .github/ISSUE_TEMPLATE/outside-receipt.yml; workflow receipt-check.yml binds actor= to the issue author login and comments the verdict; nothing in the issue is executed",
   "ci": "kit-ci.yml runs runner / coverage --check (rc 0 or 2) / gate selftests / mutate on every push and PR",
   "standing_limit": "outside means an account not on the maintainer list, not a verified person; a second maintainer account can still mint such a row",
   "signed": "optional; a row may carry sig=<128hex> key=<id>, Ed25519 (RFC 8032) over the row with its own sig/key fields removed; public keys in trust/keys.json",
-  "signature_gate": "receipt_check.py v3 check 12: absent = accepted but labelled unsigned; unknown key or bad signature = refused; --require-signature makes absence a refusal",
+  "signature_gate": "receipt_check.py v3 check 12: absent = accepted but labelled unsigned; unknown key, revoked key, bad signature, or a key registered after the row's ran_at = refused; --require-signature makes absence a refusal",
   "signature_impl": "ed25519_ref.py, pure standard library; checked against three RFC 8032 vectors, against the cryptography package in both directions, and by nine tamper cases (test_ed25519.py)",
-  "signature_limit": "a signature binds a row to a key, and a key to whatever trust/keys.json says; it does not prove a person held the machine"
+  "signature_limit": "a signature binds a row to a key, and a key to whatever trust/keys.json says; it does not prove a person held the machine",
+  "key_history": "trust/keys-history.jsonl is append-only and dated; a key's birth time is what decides whether it could have signed a row. keys.json alone is trust-on-first-use with no clock",
+  "key_rotation": "a rotated or revoked key is a new line, never an edit; rows signed before the rotation keep verifying",
+  "key_limit": "the history is dated by us. It stops a key being invented after the fact inside this repo; it does not prove the date, and it does not say who held the key"
 }

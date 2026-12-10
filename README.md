@@ -307,3 +307,33 @@ Mutants five more (`python mutate.py` → 9/9): `sig-always-ok`, `sig-absent-ok-
 `ed-always-valid`, plus the three coverage ones. `ed-always-valid` matters most: it makes the
 verifier return True for everything, and `test_ed25519.py` kills it — the tamper cases are load
 bearing, not decoration.
+
+## 0.6.0 — a key has a birthday
+
+0.5.0 said the next hole plainly: signature binds a row to a key, and a key to whatever
+`trust/keys.json` says. That is trust-on-first-use with no clock, and no clock means one
+specific rewrite stays open — register a key **after** the fact and use it to bless a row that
+claims to have run before the key existed. The maintainer list already had a defence against
+exactly this shape (`judged_against` plus a dated history). The keyring did not.
+
+So `trust/keys-history.jsonl`, append-only, one line per key event:
+
+    {"key":"k1","pub":"4b39bd…","added":"2026-12-10T14:40Z","holder":"maintainer k1","version":1}
+
+Check 12 now compares the row's `ran_at` with the key's `added` and refuses when the row is
+older than the key:
+
+    key k1 was registered at 2026-12-10T14:40Z, after this row claims to have run
+    (2026-12-10T09:00Z) — a key cannot sign a row written before it existed
+
+Rotation and revocation are new lines, never edits, so rows signed before a rotation keep
+verifying afterward; a revoked key refuses from its revocation onward.
+
+Selftest 21/21 (one new case: "key registered after the row ran"). Mutants **10/10** — the new
+one, `sig-ignore-key-birth`, deletes the birthday comparison and is killed by that case, which
+is the only reason the case is worth having.
+
+What the birthday does not do: we date it. It stops a key being invented inside this repo after
+the fact; it does not prove the date is true, and it still does not say who held the key. The
+sentence to remember is the one from 0.5.0, unchanged — a signature removes "anyone could have
+typed this row" and leaves "whoever registered the key could have".

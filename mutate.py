@@ -47,6 +47,8 @@ MUTANTS = {
                           '    state, detail = "ok", "mutant"'),
         "sig-absent-ok-when-required": ('        if require_sig:\n            return False, why + ["12 signature: absent and this call requires one"], "none"',
                                         '        if False:\n            return False, why + ["12 signature: absent and this call requires one"], "none"'),
+        "sig-ignore-key-birth": ('    if added and ran and ran < added:',
+                                 '    if False:'),
     },
     "coverage.py": {
         "cov-always-covered": ("    if missing:\n        out[\"verdict\"] = INCOMPLETE",
