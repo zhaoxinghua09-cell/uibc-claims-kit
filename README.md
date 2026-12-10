@@ -88,3 +88,36 @@ Both red on 2026-12-10.
     vectors/3-self-format.json
     vectors/4-ledger-real.json
     vectors/5-numbers.json
+
+## 0.2.0 — the row remembers which maintainer list judged it
+
+`receipt_check.py` v1 decided "is this a maintainer's own dry run?" by reading
+`trust/maintainers.json` **as it is now**. That answer is rewritable: add an account to
+the list and yesterday's outside runner silently becomes a maintainer, with the ledger
+untouched. A standing word without a list digest is an assertion without a source.
+
+- the v2 row carries `judged_against=<sha256_16 of trust/maintainers.json at the time
+  the row was written>`:
+
+      uibc-kit-check v2 kit=0.2.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<16hex> history=checked
+
+- `--check-ledger ledger.jsonl` walks every version of the list in
+  `trust/maintainers-history.jsonl`; a row citing a digest that was never committed is
+  refused (check 7), not explained away
+- a list edit that flips someone's standing returns `list changed after the row was
+  written`, kept separate from `own dry run`: the first asks you to read the list, the
+  second to read the row
+- an empty ledger prints `0 rows -- no receipt from anyone has arrived`; empty and
+  unreadable must not look the same
+
+Vectors are unchanged from 0.1.3, so the evaluated-set digest stays
+`sha256:3d9a8b32ffd437fe…`. The change is in the gate, not the records — checkable:
+`python runner.py` still prints 48 records / 48 checks.
+
+Self-test 8 → 11 cases; three negative controls are in the round report (an outsider
+promoted into the list, an empty ledger, a ledger holding our own dry run).
+
+**What this still does not prove**: the digest says *which* list judged the row, not
+that the list is honest — the list is edited by the same hands. Outside runs of this
+kit: **0**. No outside receipt has arrived, so `--check-ledger` has only ever seen
+synthetic rows.
