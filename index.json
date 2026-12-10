@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.2.1",
+  "kit_version": "0.3.0",
   "frozen": true,
-  "supersedes": "0.2.0",
+  "supersedes": "0.2.1",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -48,5 +48,6 @@
       "sha256": "b8cc59d485dac7ac52fc11f1dbc16283f877cca51d6ce5b4015401f934be9d91"
     }
   ],
-  "receipt_gate": "receipt_check.py v2.1 — judged_against + fail-closed when the list, the list history, or the ledger is missing/unreadable"
+  "receipt_gate": "receipt_check.py v3 -- judged_against + ran_at + env; refuses future dates, dates before the freeze, and interpreters that do not exist",
+  "frozen_at": "2026-12-10"
 }
