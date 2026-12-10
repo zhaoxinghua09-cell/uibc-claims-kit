@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.7.1",
+  "kit_version": "0.7.2",
   "frozen": true,
-  "supersedes": "0.7.0",
+  "supersedes": "0.7.1",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -50,7 +50,7 @@
   ],
   "receipt_gate": "receipt_check.py v3 -- judged_against + ran_at + env; refuses future dates, dates before the freeze, and interpreters that do not exist",
   "frozen_at": "2026-12-10",
-  "gate_selftest": "receipt_check.py selftest 23 cases incl. env=detected; cases_ext 4; coverage 12; ed25519 22; mutate 11 mutants",
+  "gate_selftest": "receipt_check.py selftest 23 cases incl. env=detected; cases_ext 5; coverage 12; ed25519 22; mutate 11 mutants",
   "coverage_gate": "coverage.py v1 -- universe.json is fixed before the run and pinned to the corpus digest; omissions are INCOMPLETE_COVERAGE, ABSENT/REFUSE is COVERED-NOT-CLEAN, a drifted corpus is refused",
   "coverage_selftest": "coverage.py --selftest 12 cases; mutate.py 11 mutants (6 receipt, 3 coverage, 2 ed25519)",
   "sha256_extra": {
@@ -63,11 +63,11 @@
     "ed25519_ref.py": "b4e1b645b192706d817d082022106fde84c8a9f8ced6407417c8ed14047442ee",
     "test_ed25519.py": "0c8b12c93fe9fa6ec018496a96d040366552b916dfb812b024185fa2cf6a1333",
     "trust/keys.json": "10f1fe064092f21191a74076bba13677da7551d1ace7c831e914a5fabbea926f",
-    "receipt_check.py": "636f88ca69109817ec8236d026bfe7bdaa1d2f4736c3f9933865e934ba584359",
+    "receipt_check.py": "9eacf87d8556a082cfa09c69172da7b39fd0e253a02c238c37a860001106f8be",
     "trust/keys-history.jsonl": "90a7952277706fd85852833707ff9036361b8671707c7eccdd549b06a51ea126",
     "check_all.py": "88351c983c7c2604810c588794589b57d1a80b4520df3749bcc503ece1e11bfa",
     "REPRODUCE.md": "b2489bf0c2d4c36734bebec23bd0ca8d8a950e5e0eeeecb1985069928882c53d",
-    "README.md": "98848d882e9aacc02452782c91f5ce4b0315eb254a024bf546f13946973c6769"
+    "README.md": "72c39bdae8996bfb226fc294c415a10551104170a976deecc8d182b3d7cc8391"
   },
   "outside_entry": "issue form .github/ISSUE_TEMPLATE/outside-receipt.yml; workflow receipt-check.yml binds actor= to the issue author login and comments the verdict; nothing in the issue is executed",
   "ci": "kit-ci.yml runs runner / coverage --check (rc 0 or 2) / gate selftests / mutate on every push and PR",
