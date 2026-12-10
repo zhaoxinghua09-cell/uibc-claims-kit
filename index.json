@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.3.2",
+  "kit_version": "0.3.3",
   "frozen": true,
-  "supersedes": "0.3.1",
+  "supersedes": "0.3.2",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -50,5 +50,5 @@
   ],
   "receipt_gate": "receipt_check.py v3 -- judged_against + ran_at + env; refuses future dates, dates before the freeze, and interpreters that do not exist",
   "frozen_at": "2026-12-10",
-  "gate_selftest": "receipt_check.py --selftest 14 cases; cases_ext.py 4 cases; mutate.py 6 mutants"
+  "gate_selftest": "receipt_check.py --selftest 15 cases incl. env=detected; cases_ext.py 4 cases; mutate.py 7 mutants"
 }
