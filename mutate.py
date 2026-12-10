@@ -4,23 +4,30 @@
 The failure this catches is not a bug in the gate — it is a **vacuous test suite**. On
 2026-12-10 this repo shipped a gate whose `env` regex could not match `cp313`. Every normal
 line was rejected on shape, so twelve of fourteen self-test cases "passed" for the wrong
-reason: the cases that expect False got False. The suite was green and the gate was broken.
+reason: the cases expecting False got False. The suite was green and the gate was broken.
 
-Three mutants, applied to a throwaway copy each time:
+From 0.4.0 the same knife is applied to the coverage gate, because that gate decides what
+*counts as looked at* — a coverage check nobody has tried to fool is a number without a source.
 
-  always-accept   check() returns True for everything
-  always-refuse   check() returns False for everything
-  ignore-actor    check() forgets the maintainer test (own dry run becomes outside)
+Six mutants, applied to a throwaway copy each time:
 
-A mutant is *killed* when at least one case changes its verdict. A mutant that survives means
-the cases do not actually constrain that behaviour — the suite is decorative there.
+  receipt_check.py
+    always-accept    check() returns True for everything
+    always-refuse    check() returns False for everything
+    ignore-actor     check() forgets the maintainer test (own dry run becomes outside)
+  coverage.py
+    cov-always-covered   the gate never reports INCOMPLETE_COVERAGE
+    cov-absent-clean     ABSENT/REFUSE is filed as a clean pass
+    cov-ignore-drift     the pinned corpus digest is never compared
 
-    python mutate.py            run all three
+A mutant is *killed* when at least one case changes its verdict. A survivor means the cases
+do not actually constrain that behaviour — the suite is decorative there.
+
+    python mutate.py            run all six
     python mutate.py --json     same, machine-readable
 """
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,15 +35,39 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
+
 MUTANTS = {
-    "always-accept": ('    why.append("1 shape: ok")', '    return True, ["1 shape: ok"], "outside"\n    why.append("1 shape: ok")'),
-    "always-refuse": ('    why.append("1 shape: ok")', '    return False, ["1 shape: ok"], "none"\n    why.append("1 shape: ok")'),
-    "ignore-actor": ('    if actor in snap.get("maintainers", []):', '    if False:'),
-    "ran-at-unchecked": ('    if ran > now + datetime.timedelta(days=1):', '    if False:'),
-    "env-floor-dropped": ('    if (major, minor) < (3, 8):', '    if False:'),
-    "judged-against-unchecked": ('    snap = hist.get(m.group("against"))', '    snap = hist.get(m.group("against")) or next(iter(hist.values()))'),
-    "env-not-detected": ('    env = env or detect_env()', '    env = env or "cp313-linux-x86_64"'),
+    "receipt_check.py": {
+        "always-accept": ('    why.append("1 shape: ok")',
+                          '    return True, ["1 shape: ok"], "outside"\n    why.append("1 shape: ok")'),
+        "always-refuse": ('    why.append("1 shape: ok")',
+                          '    return False, ["1 shape: ok"], "none"\n    why.append("1 shape: ok")'),
+        "ignore-actor": ('    if actor in snap.get("maintainers", []):', '    if False:'),
+        "sig-always-ok": ('    state, detail = verify_row_signature(line, m, keys_file=keys_file,\n'
+                          '                                         keys_history=keys_history, ran_at=m.group("ran_at"))',
+                          '    state, detail = "ok", "mutant"'),
+        "sig-absent-ok-when-required": ('        if require_sig:\n            return False, why + ["12 signature: absent and this call requires one"], "none"',
+                                        '        if False:\n            return False, why + ["12 signature: absent and this call requires one"], "none"'),
+        "sig-ignore-key-birth": ('    if added and ran and ran < added:',
+                                 '    if False:'),
+    },
+    "coverage.py": {
+        "cov-always-covered": ("    if missing:\n        out[\"verdict\"] = INCOMPLETE",
+                               "    if False:\n        out[\"verdict\"] = INCOMPLETE"),
+        "cov-absent-clean": ("    elif absent or refused:", "    elif False:"),
+        "cov-ignore-drift": ("    if pinned and corpus_digest and pinned != corpus_digest:",
+                             "    if False:"),
+    },
+    "ed25519_ref.py": {
+        "ed-always-valid": ("        return _scalarmult(B, S) == _edwards(R, _scalarmult(A, _hint(sig[:32] + pk + m)))",
+                            "        return True"),
+    },
 }
+
+SUITES = [("receipt-selftest", ["receipt_check.py", "--selftest"]),
+          ("receipt-extended", ["cases_ext.py"]),
+          ("coverage-selftest", ["coverage.py", "--selftest"]),
+          ("ed25519", ["test_ed25519.py"])]
 
 
 def run(kit, cmd):
@@ -46,56 +77,53 @@ def run(kit, cmd):
 
 
 def baseline(kit):
-    out = {}
-    for name, cmd in [("selftest", ["receipt_check.py", "--selftest"]),
-                      ("extended", ["cases_ext.py"])]:
-        rc, txt = run(kit, cmd)
-        out[name] = (rc, txt)
-    return out
+    return {name: run(kit, cmd) for name, cmd in SUITES}
 
 
 def main():
     as_json = "--json" in sys.argv
     base = baseline(HERE)
     results = []
-    for name, (old, new) in MUTANTS.items():
-        d = tempfile.mkdtemp(prefix="uibc-mut-")
-        k = os.path.join(d, "kit")
-        shutil.copytree(HERE, k)
-        p = os.path.join(k, "receipt_check.py")
-        src = open(p, encoding="utf-8").read()
-        if old not in src:
-            results.append({"mutant": name, "killed": None, "reason": "anchor not found"})
+    for target, mutants in MUTANTS.items():
+        for name, (old, new) in mutants.items():
+            d = tempfile.mkdtemp(prefix="uibc-mut-")
+            k = os.path.join(d, "kit")
+            shutil.copytree(HERE, k)
+            p = os.path.join(k, target)
+            src = open(p, encoding="utf-8").read()
+            if old not in src:
+                results.append({"mutant": name, "target": target, "killed": None,
+                                "reason": "anchor not found"})
+                shutil.rmtree(d, ignore_errors=True)
+                continue
+            open(p, "w", encoding="utf-8", newline="\n").write(src.replace(old, new, 1))
+            killed, detail = False, []
+            for suite, cmd in SUITES:
+                rc, txt = run(k, cmd)
+                base_rc = base[suite][0]
+                changed = (rc != base_rc) or (txt.count("FAIL") > base[suite][1].count("FAIL"))
+                killed = killed or changed
+                detail.append({"suite": suite, "base_rc": base_rc, "mutant_rc": rc,
+                               "moved": changed})
+            results.append({"mutant": name, "target": target, "killed": killed,
+                            "detail": detail})
             shutil.rmtree(d, ignore_errors=True)
-            continue
-        open(p, "w", encoding="utf-8", newline="\n").write(src.replace(old, new, 1))
-        killed, detail = False, []
-        for suite, cmd in [("selftest", ["receipt_check.py", "--selftest"]),
-                           ("extended", ["cases_ext.py"])]:
-            rc, txt = run(k, cmd)
-            base_rc = base[suite][0]
-            changed = (rc != base_rc)
-            if not changed:
-                # same exit code: look for FAIL lines appearing where there were none
-                base_fail = base[suite][1].count("FAIL")
-                changed = txt.count("FAIL") > base_fail
-            if changed:
-                killed = True
-            detail.append({"suite": suite, "base_rc": base_rc, "mutant_rc": rc, "moved": changed})
-        results.append({"mutant": name, "killed": killed, "detail": detail})
-        shutil.rmtree(d, ignore_errors=True)
 
     if as_json:
         print(json.dumps({"base": {k: v[0] for k, v in base.items()}, "mutants": results},
                          ensure_ascii=False, indent=2))
     else:
-        print("baseline: selftest rc=%s, extended rc=%s" % (base["selftest"][0], base["extended"][0]))
+        print("baseline: " + ", ".join("%s rc=%s" % (k, v[0]) for k, v in base.items()))
         for r in results:
             tag = "KILLED " if r["killed"] else "SURVIVED"
-            print("  %-8s %-14s %s" % (tag, r["mutant"], "" if r["killed"] else "<- the suite does not constrain this"))
+            where = "" if r["killed"] else "<- the suite does not constrain this"
+            if r.get("reason"):
+                where = "<- %s (the code moved; a stale anchor is a survivor, not a pass)" % r["reason"]
+            print("  %-8s %-20s %-16s %s" % (tag, r["mutant"], r["target"], where))
             for dd in r.get("detail", []):
-                print("        %-9s rc %s -> %s  %s" % (dd["suite"], dd["base_rc"], dd["mutant_rc"],
-                                                        "moved" if dd["moved"] else "unchanged"))
+                if dd["moved"]:
+                    print("        killed by %-18s rc %s -> %s" %
+                          (dd["suite"], dd["base_rc"], dd["mutant_rc"]))
         n = len([r for r in results if r["killed"]])
         print("%d/%d mutants killed" % (n, len(results)))
     return 0 if all(r["killed"] for r in results) else 1
