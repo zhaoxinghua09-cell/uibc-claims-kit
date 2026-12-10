@@ -121,3 +121,38 @@ promoted into the list, an empty ledger, a ledger holding our own dry run).
 that the list is honest — the list is edited by the same hands. Outside runs of this
 kit: **0**. No outside receipt has arrived, so `--check-ledger` has only ever seen
 synthetic rows.
+
+## 0.3.0 — the row also says when and where it ran
+
+v2 closed one rewrite (promoting an outsider into the list after the fact). It left two
+cheap ones open:
+
+- **a row with no time can be copied forward forever.** A receipt is a claim about a run;
+  the day it was written is part of that claim.
+- **a row with no environment cannot be compared with anything.** `cp313-linux-x86_64` and
+  `cp27-win32` are not the same run, and a receipt that does not say which one it was is
+  not a run you can check.
+
+So a v3 row carries `ran_at=<YYYY-MM-DDTHH:MMZ>` and `env=<cpXXX-os-arch>`:
+
+    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<16hex> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
+
+and the gate refuses rows that are **impossible**, not merely unusual:
+
+| refused | why |
+|---|---|
+| `ran_at` in the future | a row cannot come back from tomorrow |
+| `ran_at` before `frozen_at` (2026-12-10) | the run cannot have used this tree |
+| `env` naming an interpreter below 3.8, or no interpreter at all | the environment tag has to be a real one |
+
+What this catches: a row manufactured after the fact from a template, which is how a copied
+row actually fails. What it does **not** catch: a stranger who lies about their own machine.
+The tag is a declaration, not a proof — nothing in a text line can be a proof of where it
+came from. If you want that, it has to be signed, and signing only moves the question to
+whose key.
+
+Self-test 11 → 14 cases; `cases_ext.py` still 4/4 (list deleted, history deleted, outsider
+promoted, non-JSON ledger row). Vectors unchanged, so the evaluated-set digest stays
+`sha256:3d9a8b32ffd437fe…`.
+
+**Outside receipts so far: 0.** Three people have been asked; none has pasted a line yet.
