@@ -12,10 +12,10 @@ The corpus version is the one in `index.json` (`kit_version`; currently `0.6.0`)
     python runner.py --verbose        # per-record lines
     python coverage.py --check        # universe.json against vectors/ (rc 0 clean, rc 2 looked-at-and-no)
     python receipt_check.py --selftest
-    python cases_ext.py               # four adversarial cases, each in a throwaway copy
+    python cases_ext.py               # five adversarial cases, each in a throwaway copy
     python coverage.py --selftest
     python test_ed25519.py            # RFC 8032 vectors, interop, nine tamper cases
-    python mutate.py                  # ten mutants; a survivor fails the run
+    python mutate.py                  # eleven mutants; a survivor fails the run
 
 No network, no dependencies beyond CPython 3.8+.
 
@@ -25,15 +25,15 @@ The gate hashes exact file bytes, so a clone that rewrites line endings fails ev
 
     git -c core.autocrlf=false clone <url>
 
-## Measured on 2026-12-10 (this tree, CPython 3.12, Windows)
+## Measured on 2026-12-11 (this tree, CPython 3.12.10 and 3.13.16, Windows)
 
     runner.py             CONFORMANCE OK: 5 files, 48 records, 48 checks,
                           sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d
-    receipt_check.py      21/21 selftest
-    cases_ext.py          4/4 extended cases
+    receipt_check.py      23/23 selftest
+    cases_ext.py          5/5 extended cases
     coverage.py           12/12 self-test
-    test_ed25519.py       1/1
-    mutate.py             10/10 mutants killed
+    test_ed25519.py       22/22 checks ok
+    mutate.py             11/11 mutants killed
     coverage.py --check   claims=16 covered=16 missing=0 absent=1 refused=8
                           outside_universe=32 verdict=COVERED-NOT-CLEAN
 
@@ -103,8 +103,8 @@ Both red on 2026-12-10. The automated version of this is `python mutate.py`, whi
     runner.py         five rules, closed verdict set, digest self-check
     coverage.py       committed universe vs corpus: covered / missing / corpus_drift
     receipt_check.py  receipt gate v3: actor, list digest, ran_at, env, signature, key birth
-    cases_ext.py      four adversarial cases, each in a throwaway copy
-    mutate.py         ten mutants: a surviving mutant fails the run
+    cases_ext.py      five adversarial cases, each in a throwaway copy
+    mutate.py         eleven mutants: a surviving mutant fails the run
     ed25519_ref.py    RFC 8032 5.1 in pure standard library (not constant time)
     test_ed25519.py   RFC vectors, interop both directions, nine tamper cases
     index.json        manifest: counts, per-file sha256, evaluated-set digest, algorithm
