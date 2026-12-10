@@ -1,10 +1,10 @@
-# UIBC claims kit v0.6.0 (frozen)
+# UIBC claims kit v0.7.2 (frozen)
 
 A small, offline, reproducible test bench for one narrow thing: **whether a claim record is in a shape where someone else could check it.**
 
 It does not test whether a claim is true. It tests the five ways a claim can look like evidence and not be evidence, and it refuses to call the absence of evidence a pass.
 
-The corpus version is the one in `index.json` (`kit_version`; currently `0.6.0`). Individual tools print their own build version. `index.json` is authoritative for the corpus; the section headings below are the release history.
+The corpus version is the one in `index.json` (`kit_version`; currently `0.7.2`). Individual tools print their own build version. `index.json` is authoritative for the corpus; the section headings below are the release history.
 
 ## Run it
 
