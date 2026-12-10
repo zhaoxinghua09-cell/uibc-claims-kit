@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.4.0",
+  "kit_version": "0.4.1",
   "frozen": true,
-  "supersedes": "0.3.1",
+  "supersedes": "0.4.0",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -56,6 +56,13 @@
   "sha256_extra": {
     "coverage.py": "7d2cea906ff7603f4f2384165004c938b7ac03cff01305eeb46ac834d6412f5f",
     "universe.json": "907dfbb90e79f39715e7970444f19bb939c83fc6cf787e34a0dcee1e5a8c88bb",
-    "mutate.py": "dcad1af3d48a45ca1ab66f539faf80216c302be06dc812385397fd0a0fd47882"
-  }
+    "mutate.py": "dcad1af3d48a45ca1ab66f539faf80216c302be06dc812385397fd0a0fd47882",
+    ".github/ISSUE_TEMPLATE/outside-receipt.yml": "655eed7c17dab032925aedd0410d322a55604668d7bbc51a45858bb5a5bbb6fe",
+    ".github/workflows/receipt-check.yml": "8d975efedf74ff416c8af59a2c3b768247ff5200b501396d1b5a2a98baa2c366",
+    ".github/workflows/kit-ci.yml": "8ddef327e1a795b8c43ae834efafb3275f83d08332a583b926bd26ba5a1596c9"
+  },
+  "outside_entry": "issue form .github/ISSUE_TEMPLATE/outside-receipt.yml; workflow receipt-check.yml binds actor= to the issue author login and comments the verdict; nothing in the issue is executed",
+  "ci": "kit-ci.yml runs runner / coverage --check (rc 0 or 2) / gate selftests / mutate on every push and PR",
+  "standing_limit": "outside means an account not on the maintainer list, not a verified person; a second maintainer account can still mint such a row",
+  "signed": false
 }

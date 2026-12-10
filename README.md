@@ -226,3 +226,33 @@ records.
 
 **Still 0**: outside parties who have run this. Coverage makes our own gaps visible; it does
 not make a stranger appear.
+
+## 0.4.1 — the door, and what the door cannot do
+
+The previous section ends with "still 0". A number that stays at zero because nobody can find
+the door is not a finding, so 0.4.1 is a door:
+
+- `.github/ISSUE_TEMPLATE/outside-receipt.yml` — an issue form that asks for one line, the
+  Python and OS actually used, and your relation to the repo.
+- `.github/workflows/receipt-check.yml` — reads that line, runs `receipt_check.py --line …
+  --actor <issue author>`, and comments the verdict back. Nothing in the issue is executed:
+  the body goes to Python through an environment variable, one line is extracted, and that
+  line is only ever *read*.
+- `.github/workflows/kit-ci.yml` — `runner.py`, `coverage.py --check` (rc 0 and rc 2 both pass,
+  anything else fails), `receipt_check.py --selftest`, `cases_ext.py`, `coverage.py --selftest`,
+  `mutate.py`. A surviving mutant fails the build.
+
+Why the form and not "email us": the actor is `github.event.issue.user.login`, and check 6
+refuses a line whose `actor=` is not the caller. You cannot paste a line minted for
+`someone-else` under your own account and have it counted. That binds a receipt to an account
+rather than to a string somebody typed.
+
+What this does not do, stated here so nobody has to discover it: a maintainer who creates a
+second account can still mint a row that passes as `outside`. Standing here means "an account
+that is not on the maintainer list", not "a person we have verified". Closing that needs
+identity infrastructure this kit does not have and will not fake. The same limit applies to
+every competitor we looked at, with the difference that most of them do not publish it.
+
+Also 0.4.1: no signing. AER-1, Axiom and AT1C all sign rows; we do not, so a row of ours proves
+shape and arithmetic, not authorship. That is the largest remaining gap and it is not closed
+by this release.
