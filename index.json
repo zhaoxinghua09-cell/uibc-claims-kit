@@ -56,7 +56,7 @@
   "sha256_extra": {
     "coverage.py": "7d2cea906ff7603f4f2384165004c938b7ac03cff01305eeb46ac834d6412f5f",
     "universe.json": "907dfbb90e79f39715e7970444f19bb939c83fc6cf787e34a0dcee1e5a8c88bb",
-    "mutate.py": "78563288e5207e0c0138b7ed6371a3e81d2cc80d81738a9e2078d234013014ea",
+    "mutate.py": "d25ce0052d349b4d050940663512f0c89a02985f795848ccff43a076ca37829d",
     ".github/ISSUE_TEMPLATE/outside-receipt.yml": "655eed7c17dab032925aedd0410d322a55604668d7bbc51a45858bb5a5bbb6fe",
     ".github/workflows/receipt-check.yml": "8d975efedf74ff416c8af59a2c3b768247ff5200b501396d1b5a2a98baa2c366",
     ".github/workflows/kit-ci.yml": "69d4a3f1a265f6897da8c7f0bff4edbfc99145c23b060ec0705e884c55dbfa44",

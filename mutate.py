@@ -43,7 +43,8 @@ MUTANTS = {
         "always-refuse": ('    why.append("1 shape: ok")',
                           '    return False, ["1 shape: ok"], "none"\n    why.append("1 shape: ok")'),
         "ignore-actor": ('    if actor in snap.get("maintainers", []):', '    if False:'),
-        "sig-always-ok": ('    state, detail = verify_row_signature(line, m, keys_file=keys_file)',
+        "sig-always-ok": ('    state, detail = verify_row_signature(line, m, keys_file=keys_file,\n'
+                          '                                         keys_history=keys_history, ran_at=m.group("ran_at"))',
                           '    state, detail = "ok", "mutant"'),
         "sig-absent-ok-when-required": ('        if require_sig:\n            return False, why + ["12 signature: absent and this call requires one"], "none"',
                                         '        if False:\n            return False, why + ["12 signature: absent and this call requires one"], "none"'),
@@ -116,6 +117,8 @@ def main():
         for r in results:
             tag = "KILLED " if r["killed"] else "SURVIVED"
             where = "" if r["killed"] else "<- the suite does not constrain this"
+            if r.get("reason"):
+                where = "<- %s (the code moved; a stale anchor is a survivor, not a pass)" % r["reason"]
             print("  %-8s %-20s %-16s %s" % (tag, r["mutant"], r["target"], where))
             for dd in r.get("detail", []):
                 if dd["moved"]:
