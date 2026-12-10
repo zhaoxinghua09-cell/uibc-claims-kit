@@ -19,26 +19,26 @@ Expected, on the commits this README describes:
 
       records          ok (rc=0)     CONFORMANCE OK: ... 48 records, 48 checks
       coverage         ok (rc=2)     ...ids outside the universe; the verdict line above is COVERED-NOT-CLEAN
-      receipt gate     ok (rc=0)     21/21 selftest
-      receipt extended ok (rc=0)     4/4 extended cases
+      receipt gate     ok (rc=0)     23/23 selftest
+      receipt extended ok (rc=0)     5/5 extended cases
       coverage gate    ok (rc=0)     coverage self-test 12/12
       ed25519          ok (rc=0)     ed25519: 22/22 checks ok
-      mutations        ok (rc=0)     10/10 mutants killed
-    kit=0.7.0  7/7 gates green
+      mutations        ok (rc=0)     11/11 mutants killed
+    kit=0.7.2  7/7 gates green
 
 Two of those lines surprise people, and both are correct:
 
 * **coverage exits 2.** That is not a crash. It means the gate looked at every promised claim
   and the answer is *no* — sixteen covered, one absent, eight refused. A gate that returned 0
   here would be lying.
-* **mutations run the suite ten times** with deliberate bugs injected. It takes a minute. If
+* **mutations run the suite eleven times** with deliberate bugs injected. It takes a minute. If
   you are in a hurry, `python check_all.py --skip-mutate`.
 
 ## 3. Check one receipt row by hand
 
 A row looks like this, all on one line:
 
-    uibc-kit-check v3 kit=0.7.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> \
+    uibc-kit-check v3 kit=0.7.2 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> \
       judged_against=<16 hex> ran_at=2026-12-10T14:48Z env=cp313-linux-x86_64 history=checked \
       sig=<128 hex> key=k1
 
