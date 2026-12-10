@@ -337,3 +337,22 @@ What the birthday does not do: we date it. It stops a key being invented inside 
 the fact; it does not prove the date is true, and it still does not say who held the key. The
 sentence to remember is the one from 0.5.0, unchanged — a signature removes "anyone could have
 typed this row" and leaves "whoever registered the key could have".
+
+## 0.7.0 — one command, and a page that says what green means
+
+Seven scripts, an entry point nobody could guess, one gate whose *success* is exit code 2, and a
+mutation run that takes a minute: that is a kit someone quotes and does not check. 0.7.0 is the
+smallest release in this repo and the one most likely to change the outside count.
+
+- **`python check_all.py`** runs every gate in order, knows that coverage's rc 2 means "looked at,
+  and the answer is no", and prints one line: `kit=0.7.0  7/7 gates green`. `--quiet` for the line
+  alone, `--skip-mutate` when a minute is too long.
+- **`REPRODUCE.md`** is the page a stranger actually needs: two `curl`/`tar` lines, the command,
+  the exact expected output, and then the part most projects leave out — what green does **not**
+  mean. It carries the three standing admissions: outside receipts are 0, a signature binds a row
+  to a key and not to a person, and key dates are written by us.
+- `test_ed25519.py` now reports `ed25519: 22/22 checks ok` instead of `1/1`, because a summary
+  that says "1/1" tells a reader nothing about how much was actually checked.
+
+Nothing about the gates changed in 0.7.0. The bytes under them are the same; what changed is how
+much of it a stranger can establish without asking us anything.

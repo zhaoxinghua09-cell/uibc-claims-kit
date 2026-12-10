@@ -1,8 +1,8 @@
 {
   "format": "uibc-claims-kit/1",
-  "kit_version": "0.6.0",
+  "kit_version": "0.7.0",
   "frozen": true,
-  "supersedes": "0.5.0",
+  "supersedes": "0.6.0",
   "records": 48,
   "checks": 48,
   "evaluated_set_digest": "sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d",
@@ -61,10 +61,13 @@
     ".github/workflows/receipt-check.yml": "8d975efedf74ff416c8af59a2c3b768247ff5200b501396d1b5a2a98baa2c366",
     ".github/workflows/kit-ci.yml": "69d4a3f1a265f6897da8c7f0bff4edbfc99145c23b060ec0705e884c55dbfa44",
     "ed25519_ref.py": "b4e1b645b192706d817d082022106fde84c8a9f8ced6407417c8ed14047442ee",
-    "test_ed25519.py": "3efe556808c8ce76224ce4b6324a77e1f14cccc50544c87df95b8e9d043dec45",
+    "test_ed25519.py": "0c8b12c93fe9fa6ec018496a96d040366552b916dfb812b024185fa2cf6a1333",
     "trust/keys.json": "10f1fe064092f21191a74076bba13677da7551d1ace7c831e914a5fabbea926f",
     "receipt_check.py": "20c3934b6c20de89f3cdec9216cf6dd85659a6f2846fd2ff553516dea0009c88",
-    "trust/keys-history.jsonl": "90a7952277706fd85852833707ff9036361b8671707c7eccdd549b06a51ea126"
+    "trust/keys-history.jsonl": "90a7952277706fd85852833707ff9036361b8671707c7eccdd549b06a51ea126",
+    "check_all.py": "88351c983c7c2604810c588794589b57d1a80b4520df3749bcc503ece1e11bfa",
+    "REPRODUCE.md": "b2489bf0c2d4c36734bebec23bd0ca8d8a950e5e0eeeecb1985069928882c53d",
+    "README.md": "2ca7de360a0a707d5c958bc8e953a1d689bb34ca0ac3c5f7882705fba9b80c66"
   },
   "outside_entry": "issue form .github/ISSUE_TEMPLATE/outside-receipt.yml; workflow receipt-check.yml binds actor= to the issue author login and comments the verdict; nothing in the issue is executed",
   "ci": "kit-ci.yml runs runner / coverage --check (rc 0 or 2) / gate selftests / mutate on every push and PR",
@@ -75,5 +78,7 @@
   "signature_limit": "a signature binds a row to a key, and a key to whatever trust/keys.json says; it does not prove a person held the machine",
   "key_history": "trust/keys-history.jsonl is append-only and dated; a key's birth time is what decides whether it could have signed a row. keys.json alone is trust-on-first-use with no clock",
   "key_rotation": "a rotated or revoked key is a new line, never an edit; rows signed before the rotation keep verifying",
-  "key_limit": "the history is dated by us. It stops a key being invented after the fact inside this repo; it does not prove the date, and it does not say who held the key"
+  "key_limit": "the history is dated by us. It stops a key being invented after the fact inside this repo; it does not prove the date, and it does not say who held the key",
+  "entry_point": "python check_all.py — runs every gate, knows coverage rc 2 is a pass, prints 'kit=X  N/M gates green'",
+  "reproduce": "REPRODUCE.md — bytes, command, expected output, and what green does not mean"
 }

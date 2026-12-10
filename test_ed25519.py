@@ -40,7 +40,12 @@ VECTORS = [
 ]
 
 
+COUNT = {"ok": 0, "total": 0}
+
+
 def check(name, cond, detail=""):
+    COUNT["total"] += 1
+    COUNT["ok"] += 1 if cond else 0
     print("  %s %-42s %s" % ("ok  " if cond else "FAIL", name, detail))
     return cond
 
@@ -98,8 +103,8 @@ def main():
     s_high = sig[:32] + (ed.q).to_bytes(32, "little")
     ok &= check("S >= q rejected (no malleability)", not ed.verify(s_high, msg, pk))
 
-    print("\n%d/%d" % (1 if ok else 0, 1) if ok else "\nFAILED")
-    return 0 if ok else 1
+    print("ed25519: %d/%d checks ok" % (COUNT["ok"], COUNT["total"]))
+    return 0 if COUNT["ok"] == COUNT["total"] else 1
 
 
 if __name__ == "__main__":
