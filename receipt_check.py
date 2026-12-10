@@ -40,8 +40,17 @@ PAT = re.compile(
     r"judged_against=(?P<against>[0-9a-f]{16}) history=checked$")
 
 
-def sha16(path):
-    return hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
+def sha16(maint_file=None):
+    maint_file = maint_file or MAINT_FILE
+    return hashlib.sha256(open(maint_file, "rb").read()).hexdigest()[:16]
+
+
+def read_maintainers(maint_file=None):
+    """Missing list is not "nobody is a maintainer" — it is "everyone is us"."""
+    maint_file = maint_file or MAINT_FILE
+    if not os.path.exists(maint_file):
+        return None
+    return json.load(open(maint_file, encoding="utf-8"))
 
 
 def kit_index(kit_dir):
@@ -55,11 +64,12 @@ def kit_index(kit_dir):
     return idx, hashlib.sha256("".join(acc).encode()).hexdigest()
 
 
-def history():
+def history(path=None):
+    path = path or MAINT_HISTORY
     out = {}
-    if not os.path.exists(MAINT_HISTORY):
+    if not os.path.exists(path):
         return out
-    for ln in open(MAINT_HISTORY, encoding="utf-8"):
+    for ln in open(path, encoding="utf-8"):
         ln = ln.strip()
         if ln:
             row = json.loads(ln)
@@ -67,8 +77,10 @@ def history():
     return out
 
 
-def check(line, actor, kit_dir):
+def check(line, actor, kit_dir, maint_file=None, history_file=None):
     """Returns (ok, rationale_list, standing)."""
+    maint_file = maint_file or MAINT_FILE
+    history_file = history_file or MAINT_HISTORY
     why = []
     if not isinstance(line, str) or len(line) > 400:
         return False, ["1 shape: line missing or longer than 400 chars"], "none"
@@ -98,7 +110,15 @@ def check(line, actor, kit_dir):
         return False, why + ["6 actor: line names %s, caller is %s" % (m.group("actor"), actor)], "none"
     why.append("6 actor: ok (%s)" % actor)
 
-    snap = history().get(m.group("against"))
+    maint = read_maintainers(maint_file)
+    if maint is None:
+        return False, why + ["7 list: trust/maintainers.json is missing — with no list to check against, "
+                            "every receipt counts as ours, never as outside"], "own dry run"
+    hist = history(history_file)
+    if not hist:
+        return False, why + ["7 judged_against: no list history is present, so %s cannot be confirmed — "
+                            "unchecked, not outside" % m.group("against")], "unchecked"
+    snap = hist.get(m.group("against"))
     if snap is None:
         return False, why + ["7 judged_against: %s is not a version of the maintainer list this kit "
                             "ever committed — the row cites a list that never existed" % m.group("against")], "none"
@@ -109,9 +129,9 @@ def check(line, actor, kit_dir):
                             "never outside" % (snap.get("version"), actor)], "own dry run"
     why.append("8 standing: outside (per list v%s)" % snap.get("version"))
 
-    now = sha16(MAINT_FILE)
+    now = sha16(maint_file=maint_file)
     if now != m.group("against"):
-        cur = json.load(open(MAINT_FILE, encoding="utf-8"))
+        cur = maint
         if actor in cur.get("maintainers", []):
             return False, why + ["9 list moved: outside when written; current list %s makes %s a "
                                 "maintainer — the list changed after the row was written" % (now, actor)], "list changed"
@@ -121,14 +141,25 @@ def check(line, actor, kit_dir):
     return True, why, "outside"
 
 
-def expected_line(kit_dir, actor):
+def expected_line(kit_dir, actor, maint_file=None):
     idx, digest = kit_index(kit_dir)
     return "uibc-kit-check v2 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s history=checked" % (
-        idx["kit_version"], digest[:16], idx["records"], actor, sha16(MAINT_FILE))
+        idx["kit_version"], digest[:16], idx["records"], actor, sha16(maint_file=maint_file))
 
 
 def check_ledger(path, kit_dir):
-    rows = [json.loads(x) for x in open(path, encoding="utf-8") if x.strip()]
+    rows, bad = [], []
+    for i, x in enumerate(open(path, encoding="utf-8"), 1):
+        if not x.strip():
+            continue
+        try:
+            rows.append(json.loads(x))
+        except Exception:
+            bad.append(i)
+    if bad:
+        for i in bad:
+            print("line %d is not JSON - refused by line number" % i)
+        return 1
     if not rows:
         print("0 rows -- no receipt from anyone has arrived")
         return 0
