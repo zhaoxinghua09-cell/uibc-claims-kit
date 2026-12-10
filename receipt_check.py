@@ -64,14 +64,25 @@ def read_maintainers(maint_file=None):
 
 
 def kit_index(kit_dir):
+    """Return (index, digest, error). Every path index.json declares must stay inside kit_dir.
+
+    The index is the one thing here that names a file to read, so it is the one
+    place where a path can come from a document rather than from the operator.
+    Checking a kit copy you did not write is the intended use; following a
+    declaration like ../whatever is not.
+    """
+    root = os.path.realpath(kit_dir)
     idx = json.load(open(os.path.join(kit_dir, "index.json"), encoding="utf-8"))
     acc = []
     for f in sorted(idx["files"], key=lambda x: x["path"]):
-        raw = open(os.path.join(kit_dir, f["path"].replace("/", os.sep)), "rb").read()
+        target = os.path.realpath(os.path.join(kit_dir, f["path"].replace("/", os.sep)))
+        if target != root and os.path.commonpath([target, root]) != root:
+            return idx, None, "index.json declares %s, which escapes the kit dir" % f["path"]
+        raw = open(target, "rb").read()
         if hashlib.sha256(raw).hexdigest() != f["sha256"]:
-            return idx, None
+            return idx, None, None
         acc.append("%s\0%s\n" % (f["path"], f["sha256"]))
-    return idx, hashlib.sha256("".join(acc).encode()).hexdigest()
+    return idx, hashlib.sha256("".join(acc).encode()).hexdigest(), None
 
 
 def history(path=None):
@@ -171,7 +182,9 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
         return False, why + ["2 counts: records=%d outside 1..200" % n], "none"
     why.append("2 counts: ok (%d)" % n)
 
-    idx, digest = kit_index(kit_dir)
+    idx, digest, kerr = kit_index(kit_dir)
+    if kerr:
+        return False, why + ["3 tree: " + kerr], "none"
     if digest is None:
         return False, why + ["3 tree: a vector file no longer matches index.json"], "none"
     if m.group("verdict") == "OK" and n != idx["records"]:
@@ -263,7 +276,7 @@ def sign_line(line, sk_hex, keyid):
 
 def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None,
                   sk_hex=None, keyid="k1"):
-    idx, digest = kit_index(kit_dir)
+    idx, digest, _ = kit_index(kit_dir)
     at = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     line = ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
             "ran_at=%s env=%s history=checked") % (
