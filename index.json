@@ -50,5 +50,5 @@
   ],
   "receipt_gate": "receipt_check.py v3 -- judged_against + ran_at + env; refuses future dates, dates before the freeze, and interpreters that do not exist",
   "frozen_at": "2026-12-10",
-  "gate_selftest": "receipt_check.py --selftest 15 cases incl. env=detected; cases_ext.py 4 cases; mutate.py 7 mutants"
+  "gate_selftest": "receipt_check.py --selftest 16 cases incl. env=detected; cases_ext.py 4 cases; mutate.py 7 mutants"
 }
