@@ -17,7 +17,7 @@ manufactured after the fact from a template, which is how a copied row actually 
 
 Line format (v3, one line, <=460 chars):
 
-    uibc-kit-check v3 kit=0.6.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
+    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
 
 Usage:
     python receipt_check.py --line "<line>" --actor <login> [--json]
@@ -39,15 +39,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAINT_FILE = os.path.join(HERE, "trust", "maintainers.json")
 MAINT_HISTORY = os.path.join(HERE, "trust", "maintainers-history.jsonl")
-KEYS_FILE = os.path.join(HERE, "trust", "keys.json")
-KEYS_HISTORY = os.path.join(HERE, "trust", "keys-history.jsonl")
 PAT = re.compile(
     r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
     r"judged_against=(?P<against>[0-9a-f]{16}) ran_at=(?P<ran_at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z) "
-    r"env=(?P<env>cp3[0-9]{1,2}-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked"
-    r"(?: sig=(?P<sig>[0-9a-f]{128}) key=(?P<key>[a-z0-9][a-z0-9._-]{0,15}))?$")
-SIG_SUFFIX = re.compile(r" sig=[0-9a-f]{128} key=[a-z0-9][a-z0-9._-]{0,15}$")
+    r"env=(?P<env>cp[0-9]{1,3}-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
 
 
 def sha16(maint_file=None):
@@ -87,75 +83,7 @@ def history(path=None):
     return out
 
 
-def read_keys(keys_file=None, keys_history=None):
-    """Current keys, each carrying when it was added.
-
-    `keys.json` alone would let a key be registered tomorrow and used to validate a row
-    written today — the same rewrite the maintainer list already had a defence against.
-    `keys-history.jsonl` is append-only and dated, so a key has a birth time. A row that
-    predates its key's birth is refused.
-    """
-    keys_file = keys_file or KEYS_FILE
-    keys_history = keys_history or KEYS_HISTORY
-    out = {}
-    if os.path.exists(keys_file):
-        for k, v in json.load(open(keys_file, encoding="utf-8")).items():
-            out[k] = dict(v)
-            out[k].setdefault("added", None)
-    if os.path.exists(keys_history):
-        for ln in open(keys_history, encoding="utf-8"):
-            ln = ln.strip()
-            if not ln:
-                continue
-            row = json.loads(ln)
-            k = row.get("key")
-            if not k:
-                continue
-            out.setdefault(k, {})
-            out[k].update({"pub": row.get("pub", out[k].get("pub")),
-                           "holder": row.get("holder", out[k].get("holder")),
-                           "added": row.get("added")})
-            if row.get("revoked"):
-                out[k]["revoked"] = row.get("revoked")
-    return out
-
-
-def signed_body(line):
-    """The message a signature covers: the row with its own signature fields cut off.
-
-    Signing the row including `sig=` would be circular; signing it excluding them means a
-    signature cannot be lifted onto an edited row, because any edit changes the message.
-    """
-    return SIG_SUFFIX.sub("", line.strip()).encode()
-
-
-def verify_row_signature(line, m, keys_file=None, keys_history=None, ran_at=None):
-    """(state, detail) where state is 'ok' | 'none' | 'unknown-key' | 'bad' | 'key-too-new'."""
-    sig_hex, keyid = m.group("sig"), m.group("key")
-    if not sig_hex:
-        return "none", "absent — the row proves shape and arithmetic, not who wrote it"
-    keys = read_keys(keys_file, keys_history)
-    if keyid not in keys:
-        return "unknown-key", "key %s is not in trust/keys.json — an unregistered key proves nothing" % keyid
-    if keys[keyid].get("revoked"):
-        return "bad", "key %s was revoked at %s" % (keyid, keys[keyid]["revoked"])
-    try:
-        import ed25519_ref
-    except Exception as e:
-        return "bad", "cannot load ed25519_ref (%s); a signature that cannot be checked is not checked" % e
-    pub = bytes.fromhex(keys[keyid]["pub"])
-    if not ed25519_ref.verify(bytes.fromhex(sig_hex), signed_body(line), pub):
-        return "bad", "signature does not cover this row as written (key %s)" % keyid
-    added, ran = keys[keyid].get("added"), ran_at
-    if added and ran and ran < added:
-        return "key-too-new", ("key %s was registered at %s, after this row claims to have run (%s) — "
-                               "a key cannot sign a row written before it existed" % (keyid, added, ran))
-    how = "registered %s" % added if added else "registration time unknown (no keys-history entry)"
-    return "ok", "key %s (%s, %s)" % (keyid, keys[keyid].get("holder", "unknown holder"), how)
-
-
-def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
-          keys_file=None, require_sig=False, keys_history=None):
+def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None):
     """Returns (ok, rationale_list, standing)."""
     maint_file = maint_file or MAINT_FILE
     history_file = history_file or MAINT_HISTORY
@@ -226,9 +154,10 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
                                 "this tree" % (m.group("ran_at"), frozen)], "none"
     why.append("9 ran_at: ok (%s%s)" % (m.group("ran_at"), ", after freeze %s" % frozen if frozen else ""))
 
-    py = int(re.match(r"cp(3\d{1,2})-", m.group("env")).group(1))
-    if py < 38:
-        return False, why + ["10 env: %s names Python %d, below the kit floor 3.8" % (m.group("env"), py / 10)], "none"
+    digits = re.match(r"cp(\d{1,3})-", m.group("env")).group(1)
+    major, minor = int(digits[0]), int(digits[1:] or 0)
+    if (major, minor) < (3, 8):
+        return False, why + ["10 env: %s names Python %d.%d, below the kit floor 3.8" % (m.group("env"), major, minor)], "none"
     why.append("10 env: ok (%s)" % m.group("env"))
 
     now_d = sha16(maint_file=maint_file)
@@ -239,36 +168,15 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
         why.append("11 list moved: list is now %s; standing unchanged" % now_d)
     else:
         why.append("11 list moved: no (list is %s)" % now_d)
-
-    state, detail = verify_row_signature(line, m, keys_file=keys_file,
-                                         keys_history=keys_history, ran_at=m.group("ran_at"))
-    if state in ("bad", "unknown-key", "key-too-new"):
-        return False, why + ["12 signature: %s — refused" % detail], "none"
-    if state == "none":
-        if require_sig:
-            return False, why + ["12 signature: absent and this call requires one"], "none"
-        why.append("12 signature: absent (unsigned; authorship unproven, and the row says so)")
-    else:
-        why.append("12 signature: ok (%s)" % detail)
     return True, why, "outside"
 
 
-def sign_line(line, sk_hex, keyid):
-    """Append sig=/key= to a row. The private key never lives in this repo."""
-    import ed25519_ref
-    sk = bytes.fromhex(sk_hex)
-    sig = ed25519_ref.sign(signed_body(line), sk, ed25519_ref.publickey(sk))
-    return "%s sig=%s key=%s" % (line.strip(), sig.hex(), keyid)
-
-
-def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None,
-                  sk_hex=None, keyid="k1"):
+def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None):
     idx, digest = kit_index(kit_dir)
     at = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    line = ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
+    return ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
             "ran_at=%s env=%s history=checked") % (
         idx["kit_version"], digest[:16], idx["records"], actor, sha16(maint_file=maint_file), at, env)
-    return sign_line(line, sk_hex, keyid) if sk_hex else line
 
 
 def check_ledger(path, kit_dir):
@@ -329,53 +237,6 @@ def selftest(kit_dir):
     ]
     if old:
         cases.append(("row written before the list moved", good.replace(cur16, old[0]), "outside-runner", True))
-
-    # 12. signature. A throwaway key is registered in a temp file; the private half exists
-    # only inside this function, which is the only way to test signing without shipping a key.
-    import tempfile
-    import ed25519_ref
-    test_sk = hashlib.sha512(b"uibc-kit selftest key, throwaway").hexdigest()[:64]
-    test_pub = ed25519_ref.publickey(bytes.fromhex(test_sk)).hex()
-    tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
-    json.dump({"t1": {"pub": test_pub, "holder": "selftest key"}}, tmp)
-    tmp.close()
-
-    def hist_file(added):
-        f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
-        f.write(json.dumps({"key": "t1", "pub": test_pub, "added": added,
-                            "holder": "selftest key", "version": 1}) + "\n")
-        f.close()
-        return f.name
-
-    early, late = hist_file("2026-12-10T00:00Z"), hist_file("2026-12-10T12:00Z")
-    signed = sign_line(good, test_sk, "t1")
-    sig_hex = signed.split("sig=")[1].split()[0]
-    cases2 = [
-        ("signed by a registered key", signed, "outside-runner", True, False, early),
-        ("one character of the signature changed",
-         signed.replace(sig_hex, sig_hex[:64] + ("0" if sig_hex[64] != "0" else "1") + sig_hex[65:]),
-         "outside-runner", False, False, early),
-        ("row edited after signing",
-         signed.replace(after, "2026-12-10T10:30Z"), "outside-runner", False, False, early),
-        ("signed by an unregistered key",
-         signed.replace("key=t1", "key=nobody"), "outside-runner", False, False, early),
-        ("unsigned row, signature not required", good, "outside-runner", True, False, early),
-        ("unsigned row, signature required", good, "outside-runner", False, True, early),
-        ("key registered after the row ran", signed, "outside-runner", False, False, late),
-    ]
-    extra_ok = 0
-    for name, line, actor, want, need, hist in cases2:
-        got, why, standing = check(line, actor, kit_dir, keys_file=tmp.name,
-                                   require_sig=need, keys_history=hist)
-        passed = (got == want)
-        extra_ok += 1 if passed else 0
-        print("  %-4s %-38s got=%-5s want=%-5s standing=%s"
-              % ("ok" if passed else "FAIL", name, got, want, standing))
-        if not passed:
-            for w in why:
-                print("        ", w)
-    for f in (tmp.name, early, late):
-        os.unlink(f)
     ok = 0
     for name, line, actor, want in cases:
         got, why, standing = check(line, actor, kit_dir)
@@ -385,8 +246,8 @@ def selftest(kit_dir):
         if not passed:
             for w in why:
                 print("        ", w)
-    print("%d/%d selftest" % (ok + extra_ok, len(cases) + len(cases2)))
-    return 0 if (ok == len(cases) and extra_ok == len(cases2)) else 1
+    print("%d/%d selftest" % (ok, len(cases)))
+    return 0 if ok == len(cases) else 1
 
 
 def main():
@@ -400,28 +261,20 @@ def main():
     ap.add_argument("--env", default="cp313-linux-x86_64")
     ap.add_argument("--at")
     ap.add_argument("--check-ledger", metavar="LEDGER")
-    ap.add_argument("--sign-key", metavar="SK_HEX", help="with --emit: sign the row with this secret key")
-    ap.add_argument("--key-id", default="k1")
-    ap.add_argument("--keys", default=KEYS_FILE)
-    ap.add_argument("--require-signature", action="store_true")
     a = ap.parse_args()
     if a.emit:
-        print(expected_line(a.kit, a.emit, env=a.env, at=a.at, sk_hex=a.sign_key, keyid=a.key_id))
+        print(expected_line(a.kit, a.emit, env=a.env, at=a.at))
         return 0
     if a.selftest:
         return selftest(a.kit)
     if a.check_ledger:
         return check_ledger(a.check_ledger, a.kit)
     if not (a.line and a.actor):
-        sys.stderr.write("usage: --line ... --actor ... | --emit ACTOR [--sign-key HEX] | "
-                         "--check-ledger F | --selftest\n")
+        sys.stderr.write("usage: --line ... --actor ... | --emit ACTOR | --check-ledger F | --selftest\n")
         return 2
-    ok, why, standing = check(line=a.line, actor=a.actor, kit_dir=a.kit,
-                             keys_file=a.keys, require_sig=a.require_signature)
+    ok, why, standing = check(line=a.line, actor=a.actor, kit_dir=a.kit)
     if a.json:
-        print(json.dumps({"accepted": ok, "standing": standing,
-                          "signed": any(w.startswith("12 signature: ok") for w in why),
-                          "checks": why}, ensure_ascii=False))
+        print(json.dumps({"accepted": ok, "standing": standing, "checks": why}, ensure_ascii=False))
     else:
         for w in why:
             print("  ", w)
