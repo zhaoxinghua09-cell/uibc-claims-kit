@@ -35,6 +35,7 @@ MUTANTS = {
     "ran-at-unchecked": ('    if ran > now + datetime.timedelta(days=1):', '    if False:'),
     "env-floor-dropped": ('    if (major, minor) < (3, 8):', '    if False:'),
     "judged-against-unchecked": ('    snap = hist.get(m.group("against"))', '    snap = hist.get(m.group("against")) or next(iter(hist.values()))'),
+    "env-not-detected": ('    env = env or detect_env()', '    env = env or "cp313-linux-x86_64"'),
 }
 
 
