@@ -17,11 +17,11 @@ manufactured after the fact from a template, which is how a copied row actually 
 
 Line format (v3, one line, <=460 chars):
 
-    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
+    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXY-os-arch, os in linux|win32|darwin> history=checked
 
 Usage:
     python receipt_check.py --line "<line>" --actor <login> [--json]
-    python receipt_check.py --emit <login> [--env cp313-linux-x86_64] [--at 2026-12-10T09:00Z]
+    python receipt_check.py --emit <login> [--env <tag>] [--at YYYY-MM-DDTHH:MMZ]
     python receipt_check.py --check-ledger ledger.jsonl
     python receipt_check.py --selftest
 
@@ -33,6 +33,7 @@ import datetime
 import hashlib
 import json
 import os
+import platform
 import re
 import sys
 
@@ -43,7 +44,7 @@ PAT = re.compile(
     r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
     r"judged_against=(?P<against>[0-9a-f]{16}) ran_at=(?P<ran_at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z) "
-    r"env=(?P<env>cp[0-9]{1,3}-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
+    r"env=(?P<env>cp[0-9]{1,3}-(?:linux|win32|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
 
 
 def sha16(maint_file=None):
@@ -171,7 +172,22 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None):
     return True, why, "outside"
 
 
-def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None):
+def detect_env():
+    """The tag a row gets when nobody says otherwise: this interpreter, this OS, this CPU.
+
+    Up to 0.3.2 the default was the literal string `cp313-linux-x86_64`, so a Windows box
+    emitted a Linux row. A field nobody detects is a field nobody can compare - the same
+    decoration as a check that cannot fail.
+    """
+    v = sys.version_info
+    plat = {"win32": "win32", "cygwin": "win32", "darwin": "darwin"}.get(sys.platform, sys.platform)
+    mach = (platform.machine() or "unknown").lower()
+    mach = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}.get(mach, mach)
+    return "cp%d%d-%s-%s" % (v[0], v[1], plat, mach)
+
+
+def expected_line(kit_dir, actor, env=None, at=None, maint_file=None):
+    env = env or detect_env()
     idx, digest = kit_index(kit_dir)
     at = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     return ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
@@ -232,7 +248,8 @@ def selftest(kit_dir):
         ("judged_against invented", good.replace(cur16, "f" * 16), "outside-runner", False),
         ("ran_at in the future", good.replace(after, "2031-01-01T00:00Z"), "outside-runner", False),
         ("ran_at before the freeze", good.replace(after, "2026-01-01T00:00Z"), "outside-runner", False),
-        ("env python 2.7", good.replace("cp313-linux-x86_64", "cp27-linux-x86_64"), "outside-runner", False),
+        ("env python 2.7", good.replace(detect_env(), "cp27-linux-x86_64"), "outside-runner", False),
+        ("env python 2.7, win32 tag", good.replace(detect_env(), "cp27-win32-x86_64"), "outside-runner", False),
         ("too long", good + " " + "x" * 460, "outside-runner", False),
     ]
     if old:
@@ -246,6 +263,14 @@ def selftest(kit_dir):
         if not passed:
             for w in why:
                 print("        ", w)
+    # env is not a free-text field: the emitted tag must be the one this interpreter detects.
+    live = detect_env()
+    emitted = expected_line(kit_dir, "outside-runner", at=after).split("env=")[1].split()[0]
+    real_plat = {"win32": "win32", "cygwin": "win32", "darwin": "darwin"}.get(sys.platform, sys.platform)
+    env_ok = (emitted == live) and ("cp%d%d-" % sys.version_info[:2] in live) and (live.split("-")[1] == real_plat)
+    cases.append(("env tag = this interpreter", None, None, True))
+    ok += 1 if env_ok else 0
+    print("  %-4s %-32s emitted=%s live=%s" % ("ok" if env_ok else "FAIL", "env tag = this interpreter", emitted, live))
     print("%d/%d selftest" % (ok, len(cases)))
     return 0 if ok == len(cases) else 1
 
@@ -258,7 +283,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--emit", metavar="ACTOR")
-    ap.add_argument("--env", default="cp313-linux-x86_64")
+    ap.add_argument("--env", default=None, help="default: detected from this interpreter")
     ap.add_argument("--at")
     ap.add_argument("--check-ledger", metavar="LEDGER")
     a = ap.parse_args()
