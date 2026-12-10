@@ -43,7 +43,7 @@ PAT = re.compile(
     r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
     r"judged_against=(?P<against>[0-9a-f]{16}) ran_at=(?P<ran_at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z) "
-    r"env=(?P<env>cp3[0-9]-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
+    r"env=(?P<env>cp3[0-9]{1,2}-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
 
 
 def sha16(maint_file=None):
@@ -154,9 +154,9 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None):
                                 "this tree" % (m.group("ran_at"), frozen)], "none"
     why.append("9 ran_at: ok (%s%s)" % (m.group("ran_at"), ", after freeze %s" % frozen if frozen else ""))
 
-    py = int(m.group("env")[2:5])
+    py = int(re.match(r"cp(3\d{1,2})-", m.group("env")).group(1))
     if py < 38:
-        return False, why + ["10 env: %s names Python 3.%d, below the kit floor 3.8" % (m.group("env"), py - 30)], "none"
+        return False, why + ["10 env: %s names Python %d, below the kit floor 3.8" % (m.group("env"), py / 10)], "none"
     why.append("10 env: ok (%s)" % m.group("env"))
 
     now_d = sha16(maint_file=maint_file)
