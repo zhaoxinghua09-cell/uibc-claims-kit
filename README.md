@@ -27,7 +27,7 @@ The gate hashes exact file bytes, so a clone that rewrites line endings fails ev
 
 ## Measured on 2026-12-11 (this tree, CPython 3.12.10 and 3.13.16, Windows)
 
-    runner.py             CONFORMANCE OK: 5 files, 48 records, 48 checks,
+    runner.py             SHAPE CHECK: 5 files, 48 records, 48 checks,
                           sha256:3d9a8b32ffd437fed3cd85895f6a0154bf9418db3f4bc4e35d69badad274ee5d
     receipt_check.py      23/23 selftest
     cases_ext.py          5/5 extended cases
