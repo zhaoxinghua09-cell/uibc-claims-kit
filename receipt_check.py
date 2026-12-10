@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Receipt gate for the UIBC claims kit — v2: the row remembers which list judged it.
+"""Receipt gate for the UIBC claims kit — v3: the row also says when and where it ran.
 
-v1 answered "is this a maintainer's own dry run?" by looking at the maintainer list
-*as it is now*. That answer can be rewritten: add an account to the list and
-yesterday's outside runner becomes a maintainer, with the ledger untouched. The
-digest of the list is the only thing between a standing word and an unsourced claim.
+v2 made a row remember which maintainer list judged it. That closed one rewrite: promoting
+an outsider into the list after the fact. It left two rewrites open, and both are cheap:
 
-So a v2 row carries `judged_against=<sha256_16 of trust/maintainers.json at the time
-the row was written>`, and `--check-ledger` walks every version of that file recorded
-in trust/maintainers-history.jsonl. A row whose judged_against is not in that history
-was written against a list that never existed — refused.
+  * a row with no time can be copied forward forever. The day it was written is part of
+    what it claims.
+  * a row with no environment cannot be compared with anything. `cp313-linux-x86_64` and
+    `cp27-win32` are not the same run, and a receipt that does not say which one it was is
+    not a run you can check.
 
-Line format (v2, one line, <=400 chars):
+So v3 adds `ran_at` and `env`, and refuses rows that are impossible rather than merely
+unusual: a date in the future, a date before the kit was frozen, an interpreter that does
+not exist. It cannot prove a stranger's machine was what the tag says. It can refuse a row
+manufactured after the fact from a template, which is how a copied row actually fails.
 
-    uibc-kit-check v2 kit=0.2.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> history=checked
+Line format (v3, one line, <=460 chars):
+
+    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
 
 Usage:
     python receipt_check.py --line "<line>" --actor <login> [--json]
-    python receipt_check.py --emit <login>
+    python receipt_check.py --emit <login> [--env cp313-linux-x86_64] [--at 2026-12-10T09:00Z]
     python receipt_check.py --check-ledger ledger.jsonl
     python receipt_check.py --selftest
 
@@ -25,6 +29,7 @@ Exit 0 = accepted / ledger clean; 1 = refused / ledger has a red row; 2 = bad us
 No code from a receipt is ever executed.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -35,9 +40,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAINT_FILE = os.path.join(HERE, "trust", "maintainers.json")
 MAINT_HISTORY = os.path.join(HERE, "trust", "maintainers-history.jsonl")
 PAT = re.compile(
-    r"^uibc-kit-check v2 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
+    r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
-    r"judged_against=(?P<against>[0-9a-f]{16}) history=checked$")
+    r"judged_against=(?P<against>[0-9a-f]{16}) ran_at=(?P<ran_at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z) "
+    r"env=(?P<env>cp3[0-9]-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked$")
 
 
 def sha16(maint_file=None):
@@ -77,16 +83,16 @@ def history(path=None):
     return out
 
 
-def check(line, actor, kit_dir, maint_file=None, history_file=None):
+def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None):
     """Returns (ok, rationale_list, standing)."""
     maint_file = maint_file or MAINT_FILE
     history_file = history_file or MAINT_HISTORY
     why = []
-    if not isinstance(line, str) or len(line) > 400:
-        return False, ["1 shape: line missing or longer than 400 chars"], "none"
+    if not isinstance(line, str) or len(line) > 460:
+        return False, ["1 shape: line missing or longer than 460 chars"], "none"
     m = PAT.match(line.strip())
     if not m:
-        return False, ["1 shape: does not match `uibc-kit-check v2 ...`"], "none"
+        return False, ["1 shape: does not match `uibc-kit-check v3 ... ran_at=... env=...`"], "none"
     why.append("1 shape: ok")
     n = int(m.group("records"))
     if not (1 <= n <= 200):
@@ -129,22 +135,47 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None):
                             "never outside" % (snap.get("version"), actor)], "own dry run"
     why.append("8 standing: outside (per list v%s)" % snap.get("version"))
 
-    now = sha16(maint_file=maint_file)
-    if now != m.group("against"):
-        cur = maint
-        if actor in cur.get("maintainers", []):
-            return False, why + ["9 list moved: outside when written; current list %s makes %s a "
-                                "maintainer — the list changed after the row was written" % (now, actor)], "list changed"
-        why.append("9 list moved: list is now %s; standing unchanged" % now)
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    try:
+        ran = datetime.datetime.strptime(m.group("ran_at"), "%Y-%m-%dT%H:%MZ").replace(
+            tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return False, why + ["9 ran_at: %s is not a calendar date" % m.group("ran_at")], "none"
+    if ran > now + datetime.timedelta(days=1):
+        return False, why + ["9 ran_at: %s is in the future (now %s) — a row cannot come back from tomorrow"
+                            % (m.group("ran_at"), now.strftime("%Y-%m-%dT%H:%MZ"))], "none"
+    frozen = idx.get("frozen_at")
+    if frozen:
+        f = datetime.datetime.strptime(frozen, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+        if ran < f:
+            return False, why + ["9 ran_at: %s predates the kit freeze (%s) — the run cannot have used "
+                                "this tree" % (m.group("ran_at"), frozen)], "none"
+    why.append("9 ran_at: ok (%s%s)" % (m.group("ran_at"), ", after freeze %s" % frozen if frozen else ""))
+
+    py = int(m.group("env")[2:5])
+    if py < 38:
+        return False, why + ["10 env: %s names Python 3.%d, below the kit floor 3.8" % (m.group("env"), py - 30)], "none"
+    why.append("10 env: ok (%s)" % m.group("env"))
+
+    now_d = sha16(maint_file=maint_file)
+    if now_d != m.group("against"):
+        if actor in maint.get("maintainers", []):
+            return False, why + ["11 list moved: outside when written; current list %s makes %s a "
+                                "maintainer — the list changed after the row was written" % (now_d, actor)], "list changed"
+        why.append("11 list moved: list is now %s; standing unchanged" % now_d)
     else:
-        why.append("9 list moved: no (list is %s)" % now)
+        why.append("11 list moved: no (list is %s)" % now_d)
     return True, why, "outside"
 
 
-def expected_line(kit_dir, actor, maint_file=None):
+def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None):
     idx, digest = kit_index(kit_dir)
-    return "uibc-kit-check v2 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s history=checked" % (
-        idx["kit_version"], digest[:16], idx["records"], actor, sha16(maint_file=maint_file))
+    at = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    return ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
+            "ran_at=%s env=%s history=checked") % (
+        idx["kit_version"], digest[:16], idx["records"], actor, sha16(maint_file=maint_file), at, env)
 
 
 def check_ledger(path, kit_dir):
@@ -183,26 +214,28 @@ def check_ledger(path, kit_dir):
 
 
 def selftest(kit_dir):
-    good = expected_line(kit_dir, "outside-runner")
-    own = expected_line(kit_dir, "zhaoxinghua09-cell")
+    good = expected_line(kit_dir, "outside-runner", at="2026-12-10T09:00Z")
+    own = expected_line(kit_dir, "zhaoxinghua09-cell", at="2026-12-10T09:00Z")
     cur16 = good.split("judged_against=")[1][:16]
     old = sorted(d for d in history() if d != cur16)
+    after = "2026-12-10T09:00Z"
     cases = [
         ("clean outside receipt", good, "outside-runner", True),
         ("own dry run", own, "zhaoxinghua09-cell", False),
         ("digest wrong", good.replace("digest=" + good.split("digest=")[1][:16], "digest=" + "0" * 16), "outside-runner", False),
         ("record count wrong", good.replace("records=48", "records=47"), "outside-runner", False),
-        ("v1 line rejected", good.replace(" v2 ", " v1 "), "outside-runner", False),
+        ("v2 line rejected", good.replace(" v3 ", " v2 "), "outside-runner", False),
         ("history token removed", good.replace(" history=checked", ""), "outside-runner", False),
         ("actor mismatch", good.replace("actor=outside-runner", "actor=someone-other"), "outside-runner", False),
         ("verdict invented", good.replace("verdict=OK", "verdict=PROBABLY"), "outside-runner", False),
         ("judged_against invented", good.replace(cur16, "f" * 16), "outside-runner", False),
-        ("too long", good + " " + "x" * 400, "outside-runner", False),
+        ("ran_at in the future", good.replace(after, "2031-01-01T00:00Z"), "outside-runner", False),
+        ("ran_at before the freeze", good.replace(after, "2026-01-01T00:00Z"), "outside-runner", False),
+        ("env python 2.7", good.replace("cp313-linux-x86_64", "cp27-linux-x86_64"), "outside-runner", False),
+        ("too long", good + " " + "x" * 460, "outside-runner", False),
     ]
     if old:
-        d = old[0]
-        line = good.replace(cur16, d)
-        cases.append(("row written before the list moved", line, "outside-runner", True))
+        cases.append(("row written before the list moved", good.replace(cur16, old[0]), "outside-runner", True))
     ok = 0
     for name, line, actor, want in cases:
         got, why, standing = check(line, actor, kit_dir)
@@ -224,10 +257,12 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--emit", metavar="ACTOR")
+    ap.add_argument("--env", default="cp313-linux-x86_64")
+    ap.add_argument("--at")
     ap.add_argument("--check-ledger", metavar="LEDGER")
     a = ap.parse_args()
     if a.emit:
-        print(expected_line(a.kit, a.emit))
+        print(expected_line(a.kit, a.emit, env=a.env, at=a.at))
         return 0
     if a.selftest:
         return selftest(a.kit)
@@ -236,7 +271,7 @@ def main():
     if not (a.line and a.actor):
         sys.stderr.write("usage: --line ... --actor ... | --emit ACTOR | --check-ledger F | --selftest\n")
         return 2
-    ok, why, standing = check(a.line, a.actor, a.kit)
+    ok, why, standing = check(line=a.line, actor=a.actor, kit_dir=a.kit)
     if a.json:
         print(json.dumps({"accepted": ok, "standing": standing, "checks": why}, ensure_ascii=False))
     else:
