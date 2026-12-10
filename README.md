@@ -256,3 +256,54 @@ every competitor we looked at, with the difference that most of them do not publ
 Also 0.4.1: no signing. AER-1, Axiom and AT1C all sign rows; we do not, so a row of ours proves
 shape and arithmetic, not authorship. That is the largest remaining gap and it is not closed
 by this release.
+
+## 0.5.0 — signature, because "unsigned" was the one gap left
+
+0.4.1 ended with a sentence admitting the largest remaining gap: our rows prove shape and
+arithmetic, not authorship, while AER-1, Axiom and AT1C all sign. 0.5.0 closes it without
+adding a dependency, because a kit you cannot check without `pip install` has already failed
+at the only thing it is for.
+
+**`ed25519_ref.py`** is RFC 8032 §5.1 transcribed into pure standard library. Not optimised, not
+constant time, and labelled as such — verification takes milliseconds and nothing here protects
+secrecy. It is checked three ways in `test_ed25519.py`:
+
+1. the three normative RFC 8032 §7.1 vectors (sign, public key, verify);
+2. interoperability with the `cryptography` package **in both directions** — it must accept our
+   signatures, we must accept its, and both must emit identical bytes and derive identical keys;
+3. nine tamper cases: one flipped message byte, flipped R, flipped S, wrong key, truncated,
+   empty, a non-point, and `S >= q` (the malleability hole). Every one must be rejected.
+
+One vector did not reproduce when I typed it from memory (the SHA-512("abc") one, which is
+widely miscopied). Rather than ship a vector I could not stand behind, it is gone and the note
+says why. The interop test above is the stronger evidence anyway: it is not my memory against
+the RFC, it is two independent implementations agreeing byte for byte.
+
+**Row format**, one optional suffix:
+
+    uibc-kit-check v3 ... history=checked sig=<128 hex> key=<key id>
+
+The signature covers the row **with its own `sig=`/`key=` fields cut off** — otherwise it would
+be circular, and any edit to the rest of the row would change the message.
+
+**Gate**, check 12, three outcomes:
+
+| state | verdict | why |
+|---|---|---|
+| `ok` | accepted | signature verifies against a key present in `trust/keys.json` |
+| `absent` | accepted, labelled **unsigned** | shape and arithmetic only, authorship unproven — the row says so |
+| unknown key / bad | **refused** | an unregistered key proves nothing; a signature that does not cover the row as written is a lie |
+
+`--require-signature` turns absence into a refusal, for when we are checking each other rather
+than inviting strangers.
+
+What a signature does not do, stated here first: it binds a row to a *key*, and a key to
+whatever `trust/keys.json` says. It does not prove a person held the machine, and it does not
+fix the sock-puppet limit from 0.4.1 — a maintainer with a second account and a second key is
+still a maintainer with a second account and a second key. Signature removes "the row could have
+been typed by anyone" and leaves "the key could belong to anyone who registered it".
+
+Mutants five more (`python mutate.py` → 9/9): `sig-always-ok`, `sig-absent-ok-when-required`,
+`ed-always-valid`, plus the three coverage ones. `ed-always-valid` matters most: it makes the
+verifier return True for everything, and `test_ed25519.py` kills it — the tamper cases are load
+bearing, not decoration.

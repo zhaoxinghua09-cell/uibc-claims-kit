@@ -36,5 +36,8 @@ jobs:
           python cases_ext.py
           python coverage.py --selftest
 
+      - name: ed25519 (RFC vectors, interop if present, nine tamper cases)
+        run: python test_ed25519.py
+
       - name: mutations (a surviving mutant fails the build)
         run: python mutate.py

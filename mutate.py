@@ -43,6 +43,10 @@ MUTANTS = {
         "always-refuse": ('    why.append("1 shape: ok")',
                           '    return False, ["1 shape: ok"], "none"\n    why.append("1 shape: ok")'),
         "ignore-actor": ('    if actor in snap.get("maintainers", []):', '    if False:'),
+        "sig-always-ok": ('    state, detail = verify_row_signature(line, m, keys_file=keys_file)',
+                          '    state, detail = "ok", "mutant"'),
+        "sig-absent-ok-when-required": ('        if require_sig:\n            return False, why + ["12 signature: absent and this call requires one"], "none"',
+                                        '        if False:\n            return False, why + ["12 signature: absent and this call requires one"], "none"'),
     },
     "coverage.py": {
         "cov-always-covered": ("    if missing:\n        out[\"verdict\"] = INCOMPLETE",
@@ -51,11 +55,16 @@ MUTANTS = {
         "cov-ignore-drift": ("    if pinned and corpus_digest and pinned != corpus_digest:",
                              "    if False:"),
     },
+    "ed25519_ref.py": {
+        "ed-always-valid": ("        return _scalarmult(B, S) == _edwards(R, _scalarmult(A, _hint(sig[:32] + pk + m)))",
+                            "        return True"),
+    },
 }
 
 SUITES = [("receipt-selftest", ["receipt_check.py", "--selftest"]),
           ("receipt-extended", ["cases_ext.py"]),
-          ("coverage-selftest", ["coverage.py", "--selftest"])]
+          ("coverage-selftest", ["coverage.py", "--selftest"]),
+          ("ed25519", ["test_ed25519.py"])]
 
 
 def run(kit, cmd):
