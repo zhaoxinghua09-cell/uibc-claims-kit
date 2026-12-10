@@ -1,0 +1,90 @@
+# UIBC claims kit v0.1.2 (frozen)
+
+A small, offline, reproducible test bench for one narrow thing: **whether a claim record is in a shape where someone else could check it.**
+
+It does not test whether a claim is true. It tests the five ways a claim can look like evidence and not be evidence, and it refuses to call the absence of evidence a pass.
+
+v0.1.2 supersedes v0.1.1 and is **frozen**. v0.1.1 stays runnable and its digest stays as published. New work goes in v0.1.3.
+
+## Run it
+
+    python runner.py            # whole corpus
+    python runner.py --verbose  # per-record lines
+    python controls.py .        # clean run + two negative controls
+
+No network, no dependencies beyond CPython 3.8+.
+
+## Measured on 2026-12-10
+
+    CONFORMANCE OK: 5 files, 48 records, 48 checks, sha256:23ac316a56aba81c1e99eec22cd54d730a12f859b8d60ff152d2407916a3f811
+
+    clean=True  byte-tamper-caught=True  label-forgery-caught=True
+
+## What changed from v0.1.1
+
+The four records that came back `ABSENT` in v0.1.1 because they carried only a run URL now carry **pinned bytes**: the platform's own answer, fetched with the API, reduced to one line and hashed.
+
+    http=200 conclusion=success status=completed name=bench-nightly head=53f8f151
+
+Four runs, four lines, four hashes. The claim "CI is green" is now checkable against a string, not against a link that happens to load.
+
+Family 4 went from 14 to 16 records: `ACCEPT` 3 → 7, `ABSENT` 4 → 1.
+
+The one left `ABSENT` is 363 — the three replies that still have no text from Muse. It stays absent because it still is.
+
+## Verdicts (closed set)
+
+- `ACCEPT` — the record is checkable as stated
+- `REFUSE(reason)` — the shape cannot be counted; `reason` from a closed list
+- `ABSENT` — the evidence is pointed at and unreachable; **absence is a signal, never a tick**
+
+Anything that fits none of these is refused, never defaulted to `ACCEPT`.
+
+## The five rules
+
+| reason | what it catches |
+|---|---|
+| `no_binding` | no evidence pointer, or a pointer to empty bytes |
+| `absent` | a pointer to something that does not resolve — worth nothing, not clean |
+| `digest_mismatch` | a record pinning bytes that are not the bytes returned |
+| `self_format` | a claimant proving a claim by their own format instead of a reproduction someone else can run |
+| `unread_number` | a number stated in the claim that cannot be read in the evidence text |
+
+## Corpus: 48 records in 5 families
+
+| family | records | what it holds |
+|---|---|---|
+| `1-binding` | 8 | pointer present, bytes match, third-party reproduction; empty bytes, missing digest |
+| `2-absence` | 8 | unreachable links, reachable links, numbers that cannot be read |
+| `3-self-format` | 8 | claimant vs outsider, format vs reproduction, precedence between rules |
+| `4-ledger-real` | 16 | **our own ledger items, one record each**, including four runs now pinned to platform bytes |
+| `5-numbers` | 8 | 143/146, 96/384, 0.9961, 29/38, dates, money, digests |
+
+Family 4 tally: `ACCEPT` 7, `ABSENT` 1 (363), `REFUSE/self_format` 3 (406, 410, kit's own digest), `REFUSE/no_binding` 5 (368, 367, 282, Lucas letter, 375 which is the same run as 377 and must not be counted twice).
+
+Two of the seven `ACCEPT` still rest on outside artefacts (the AER-1 output, GitHub's own answer). The kit still refuses three of our own items for citing ourselves.
+
+## Negative controls
+
+1. **Change one byte** → the hash gate stops the run.
+2. **Change a label** — flip `bind-02` from `REFUSE/no_binding` to `ACCEPT`, then forge `index.json` (per-file hashes *and* the evaluated-set digest) so the gate passes → the runner still reads the record's shape and reports `CONFORMANCE FAILED: bind-02: expected ACCEPT/None, got REFUSE/no_binding`.
+
+Both red on 2026-12-10.
+
+## What this kit does not do
+
+- It covers no standards body's requirements; it is not a conformance claim for ITU, IETF, W3C or anyone.
+- It verifies shape, not truth. A pinned `conclusion=success` line says the platform reported success, not that the tests were any good.
+- **No outside party has run it. That count is 0.** Until someone who is not us runs `python runner.py` and posts the digest, the kit is our own format — exactly what rule `self_format` refuses.
+- There is no public scoreboard. Opening one is a publication decision, not an engineering one.
+
+## Files
+
+    runner.py       five rules, closed verdict set, digest self-check
+    controls.py     clean run + byte tamper + label forgery
+    index.json      manifest: counts, per-file sha256, evaluated-set digest, algorithm
+    vectors/1-binding.json
+    vectors/2-absence.json
+    vectors/3-self-format.json
+    vectors/4-ledger-real.json
+    vectors/5-numbers.json
