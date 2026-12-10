@@ -17,7 +17,7 @@ manufactured after the fact from a template, which is how a copied row actually 
 
 Line format (v3, one line, <=460 chars):
 
-    uibc-kit-check v3 kit=0.3.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
+    uibc-kit-check v3 kit=0.6.0 digest=3d9a8b32ffd437fe records=48 verdict=OK actor=<login> judged_against=<sha256_16> ran_at=<YYYY-MM-DDTHH:MMZ> env=<cpXXX-os-arch> history=checked
 
 Usage:
     python receipt_check.py --line "<line>" --actor <login> [--json]
