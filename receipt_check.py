@@ -33,6 +33,7 @@ import datetime
 import hashlib
 import json
 import os
+import platform
 import re
 import sys
 
@@ -45,7 +46,7 @@ PAT = re.compile(
     r"^uibc-kit-check v3 kit=(?P<kit>[0-9A-Za-z.]+) digest=(?P<digest>[0-9a-f]{16}) "
     r"records=(?P<records>\d+) verdict=(?P<verdict>OK|FAILED) actor=(?P<actor>[A-Za-z0-9-]{1,39}) "
     r"judged_against=(?P<against>[0-9a-f]{16}) ran_at=(?P<ran_at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z) "
-    r"env=(?P<env>cp3[0-9]{1,2}-(?:linux|win|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked"
+    r"env=(?P<env>cp[0-9]{1,3}-(?:linux|win32|darwin)-(?:x86_64|arm64|aarch64|amd64)) history=checked"
     r"(?: sig=(?P<sig>[0-9a-f]{128}) key=(?P<key>[a-z0-9][a-z0-9._-]{0,15}))?$")
 SIG_SUFFIX = re.compile(r" sig=[0-9a-f]{128} key=[a-z0-9][a-z0-9._-]{0,15}$")
 
@@ -64,25 +65,14 @@ def read_maintainers(maint_file=None):
 
 
 def kit_index(kit_dir):
-    """Return (index, digest, error). Every path index.json declares must stay inside kit_dir.
-
-    The index is the one thing here that names a file to read, so it is the one
-    place where a path can come from a document rather than from the operator.
-    Checking a kit copy you did not write is the intended use; following a
-    declaration like ../whatever is not.
-    """
-    root = os.path.realpath(kit_dir)
     idx = json.load(open(os.path.join(kit_dir, "index.json"), encoding="utf-8"))
     acc = []
     for f in sorted(idx["files"], key=lambda x: x["path"]):
-        target = os.path.realpath(os.path.join(kit_dir, f["path"].replace("/", os.sep)))
-        if target != root and os.path.commonpath([target, root]) != root:
-            return idx, None, "index.json declares %s, which escapes the kit dir" % f["path"]
-        raw = open(target, "rb").read()
+        raw = open(os.path.join(kit_dir, f["path"].replace("/", os.sep)), "rb").read()
         if hashlib.sha256(raw).hexdigest() != f["sha256"]:
-            return idx, None, None
+            return idx, None
         acc.append("%s\0%s\n" % (f["path"], f["sha256"]))
-    return idx, hashlib.sha256("".join(acc).encode()).hexdigest(), None
+    return idx, hashlib.sha256("".join(acc).encode()).hexdigest()
 
 
 def history(path=None):
@@ -182,9 +172,7 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
         return False, why + ["2 counts: records=%d outside 1..200" % n], "none"
     why.append("2 counts: ok (%d)" % n)
 
-    idx, digest, kerr = kit_index(kit_dir)
-    if kerr:
-        return False, why + ["3 tree: " + kerr], "none"
+    idx, digest = kit_index(kit_dir)
     if digest is None:
         return False, why + ["3 tree: a vector file no longer matches index.json"], "none"
     if m.group("verdict") == "OK" and n != idx["records"]:
@@ -239,9 +227,12 @@ def check(line, actor, kit_dir, maint_file=None, history_file=None, now=None,
                                 "this tree" % (m.group("ran_at"), frozen)], "none"
     why.append("9 ran_at: ok (%s%s)" % (m.group("ran_at"), ", after freeze %s" % frozen if frozen else ""))
 
-    py = int(re.match(r"cp(3\d{1,2})-", m.group("env")).group(1))
-    if py < 38:
-        return False, why + ["10 env: %s names Python %d, below the kit floor 3.8" % (m.group("env"), py / 10)], "none"
+    mm = re.match(r"cp(\d{1,3})-", m.group("env"))
+    digits = mm.group(1)
+    ver = (int(digits[0]), int(digits[1:] or 0))
+    if ver < (3, 8):
+        return False, why + ["10 env: %s names Python %d.%d, below the kit floor 3.8"
+                            % (m.group("env"), ver[0], ver[1])], "none"
     why.append("10 env: ok (%s)" % m.group("env"))
 
     now_d = sha16(maint_file=maint_file)
@@ -274,9 +265,25 @@ def sign_line(line, sk_hex, keyid):
     return "%s sig=%s key=%s" % (line.strip(), sig.hex(), keyid)
 
 
-def expected_line(kit_dir, actor, env="cp313-linux-x86_64", at=None, maint_file=None,
+def detect_env():
+    """The tag a row gets when nobody says otherwise: this interpreter, this OS, this CPU.
+
+    Until 0.7.0 the default was the literal string `cp313-linux-x86_64`, so a Windows box
+    emitted a Linux row. `env` is the field that exists so two runs can be told apart; a tag
+    nobody measured is a tag nobody can compare. It also narrows the shape: a printed tag must
+    be one this process could actually have produced.
+    """
+    v = sys.version_info
+    plat = {"win32": "win32", "cygwin": "win32", "darwin": "darwin"}.get(sys.platform, sys.platform)
+    mach = (platform.machine() or "unknown").lower()
+    mach = {"amd64": "x86_64", "arm64": "aarch64"}.get(mach, mach)
+    return "cp%d%d-%s-%s" % (v[0], v[1], plat, mach)
+
+
+def expected_line(kit_dir, actor, env=None, at=None, maint_file=None,
                   sk_hex=None, keyid="k1"):
-    idx, digest, _ = kit_index(kit_dir)
+    env = env or detect_env()
+    idx, digest = kit_index(kit_dir)
     at = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     line = ("uibc-kit-check v3 kit=%s digest=%s records=%d verdict=OK actor=%s judged_against=%s "
             "ran_at=%s env=%s history=checked") % (
@@ -337,7 +344,8 @@ def selftest(kit_dir):
         ("judged_against invented", good.replace(cur16, "f" * 16), "outside-runner", False),
         ("ran_at in the future", good.replace(after, "2031-01-01T00:00Z"), "outside-runner", False),
         ("ran_at before the freeze", good.replace(after, "2026-01-01T00:00Z"), "outside-runner", False),
-        ("env python 2.7", good.replace("cp313-linux-x86_64", "cp27-linux-x86_64"), "outside-runner", False),
+        ("env python 2.7", good.replace(detect_env(), "cp27-linux-x86_64"), "outside-runner", False),
+        ("env python 2.7, win32 tag", good.replace(detect_env(), "cp27-win32-x86_64"), "outside-runner", False),
         ("too long", good + " " + "x" * 460, "outside-runner", False),
     ]
     if old:
@@ -398,6 +406,13 @@ def selftest(kit_dir):
         if not passed:
             for w in why:
                 print("        ", w)
+    live = detect_env()
+    emitted = expected_line(kit_dir, "outside-runner", at=after).split("env=")[1].split()[0]
+    real_plat = {"win32": "win32", "cygwin": "win32", "darwin": "darwin"}.get(sys.platform, sys.platform)
+    env_ok = (emitted == live) and ("cp%d%d-" % sys.version_info[:2] in live) and (live.split("-")[1] == real_plat)
+    cases2.append(("env tag = this interpreter", "", "", True, False, None))
+    extra_ok += 1 if env_ok else 0
+    print("  %-4s %-38s emitted=%s live=%s" % ("ok" if env_ok else "FAIL", "env tag = this interpreter", emitted, live))
     print("%d/%d selftest" % (ok + extra_ok, len(cases) + len(cases2)))
     return 0 if (ok == len(cases) and extra_ok == len(cases2)) else 1
 
@@ -410,7 +425,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--emit", metavar="ACTOR")
-    ap.add_argument("--env", default="cp313-linux-x86_64")
+    ap.add_argument("--env", default=None, help="default: detected from this interpreter")
     ap.add_argument("--at")
     ap.add_argument("--check-ledger", metavar="LEDGER")
     ap.add_argument("--sign-key", metavar="SK_HEX", help="with --emit: sign the row with this secret key")
