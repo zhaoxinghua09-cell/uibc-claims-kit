@@ -27,11 +27,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = [
     ("records", ["runner.py"], (0,), "48 records / 48 checks, digest pinned"),
     ("coverage", ["coverage.py", "--check"], (0, 2), "rc 2 = looked at, and the answer is no"),
-    ("receipt gate", ["receipt_check.py", "--selftest"], (0,), "21 cases incl. signature"),
+    ("receipt gate", ["receipt_check.py", "--selftest"], (0,), "23 cases incl. signature"),
     ("receipt extended", ["cases_ext.py"], (0,), "malformed ledger rows"),
     ("coverage gate", ["coverage.py", "--selftest"], (0,), "12 cases"),
     ("ed25519", ["test_ed25519.py"], (0,), "RFC vectors + interop + tamper"),
-    ("mutations", ["mutate.py"], (0,), "10 mutants, each must be killed"),
+    ("mutations", ["mutate.py"], (0,), "11 mutants, each must be killed"),
 ]
 
 
