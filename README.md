@@ -156,3 +156,27 @@ promoted, non-JSON ledger row). Vectors unchanged, so the evaluated-set digest s
 `sha256:3d9a8b32ffd437fe…`.
 
 **Outside receipts so far: 0.** Three people have been asked; none has pasted a line yet.
+
+## 0.3.1 — a green suite is not evidence until you break the gate and watch it go red
+
+On 2026-12-10 this repo shipped a gate whose `env` regex could not match `cp313`. Every normal
+line was rejected on shape, so twelve of fourteen self-test cases "passed" for the wrong
+reason: the cases expecting `False` got `False`. **The suite was green and the gate was
+broken.** Nothing in the suite could see it.
+
+`mutate.py` is the answer. It applies three mutants to a throwaway copy and requires the suite
+to notice each one:
+
+| mutant | what it does | must be killed by |
+|---|---|---|
+| `always-accept` | `check()` returns True for everything | every case expecting False |
+| `always-refuse` | `check()` returns False for everything | every case expecting True |
+| `ignore-actor` | drops the maintainer test, so own dry runs become outside | the own-dry-run cases |
+
+    python mutate.py            # 3/3 mutants killed
+
+A survivor would mean the cases do not constrain that behaviour — decorative tests. This is
+not a new idea: mutation scoring is standard, and the neighbouring bench applies it to its
+own checker. What is new here is that it is applied to **the receipt gate itself**, which is
+the part that decides what counts as evidence. A gate nobody has tried to break is a gate
+whose green means nothing.
