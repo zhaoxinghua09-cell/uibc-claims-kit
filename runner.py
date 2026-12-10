@@ -99,7 +99,7 @@ def main(argv):
         for f in fails:
             print("  -", f)
         return 1
-    print("CONFORMANCE OK: %d files, %d records, %d checks, sha256:%s" % (len(acc), total_checks, total_checks, digest))
+    print("SHAPE CHECK: %d files, %d records, %d checks, no truth claim, sha256:%s" % (len(acc), total_checks, total_checks, digest))
     return 0
 
 
