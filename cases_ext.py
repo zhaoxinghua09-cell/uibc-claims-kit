@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four adversarial cases the 11-case selftest cannot reach on its own, because each one
+"""Five adversarial cases the 23-case selftest cannot reach on its own, because each one
 needs the kit to be broken in a specific way. Every case runs in a throwaway copy of the
 kit; the shipped tree is never modified.
 
@@ -9,6 +9,7 @@ Case 1  the maintainer list is deleted        -> every receipt must count as our
 Case 2  the list history is deleted           -> a row must be `unchecked`, not `outside`
 Case 3  an outsider is promoted into the list -> the earlier row must say `list changed`
 Case 4  the ledger holds a non-JSON line      -> refused by line number, not a traceback
+Case 5  index.json declares a path outside    -> refused ("escapes the kit dir")
 """
 import hashlib, json, os, shutil, subprocess, sys, tempfile
 

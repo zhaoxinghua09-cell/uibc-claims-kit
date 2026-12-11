@@ -22,7 +22,8 @@ Expected, on the commits this README describes:
       receipt gate     ok (rc=0)     23/23 selftest
       receipt extended ok (rc=0)     5/5 extended cases
       coverage gate    ok (rc=0)     coverage self-test 12/12
-      ed25519          ok (rc=0)     ed25519: 22/22 checks ok
+      ed25519          ok (rc=0)     ed25519: 18/18 checks ok (4 interop checks skipped:
+                                     cryptography absent) — 22/22 if that package is installed
       mutations        ok (rc=0)     11/11 mutants killed
     kit=0.7.2  7/7 gates returned their documented answer
 

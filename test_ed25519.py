@@ -40,7 +40,7 @@ VECTORS = [
 ]
 
 
-COUNT = {"ok": 0, "total": 0}
+COUNT = {"ok": 0, "total": 0, "skipped": 0}
 
 
 def check(name, cond, detail=""):
@@ -81,6 +81,7 @@ def main():
         ok &= check("cryptography derives the same public key",
                     cpriv.public_key().public_bytes(ser.Encoding.Raw, ser.PublicFormat.Raw) == pk)
     except ImportError:
+        COUNT["skipped"] = 4
         print("  skip cryptography absent (that is the normal case for a stranger)")
 
     print("3. tamper")
@@ -103,7 +104,9 @@ def main():
     s_high = sig[:32] + (ed.q).to_bytes(32, "little")
     ok &= check("S >= q rejected (no malleability)", not ed.verify(s_high, msg, pk))
 
-    print("ed25519: %d/%d checks ok" % (COUNT["ok"], COUNT["total"]))
+    note = (" (%d interop checks skipped: cryptography absent)" % COUNT["skipped"]
+            if COUNT["skipped"] else "")
+    print("ed25519: %d/%d checks ok%s" % (COUNT["ok"], COUNT["total"], note))
     return 0 if COUNT["ok"] == COUNT["total"] else 1
 
 
