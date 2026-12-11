@@ -32,7 +32,8 @@ The gate hashes exact file bytes, so a clone that rewrites line endings fails ev
     receipt_check.py      23/23 selftest
     cases_ext.py          5/5 extended cases
     coverage.py           12/12 self-test
-    test_ed25519.py       22/22 checks ok
+    test_ed25519.py       22/22 checks ok with the cryptography package;
+                          18/18 without it (4 interop checks skipped, and the line says so)
     mutate.py             11/11 mutants killed
     coverage.py --check   claims=16 covered=16 missing=0 absent=1 refused=8
                           outside_universe=32 verdict=COVERED-NOT-CLEAN
@@ -87,9 +88,9 @@ Two of the seven `ACCEPT` still rest on outside artefacts (the AER-1 output, Git
 ## Negative controls
 
 1. **Change one byte** → the hash gate stops the run.
-2. **Change a label** — flip `bind-02` from `REFUSE/no_binding` to `ACCEPT`, then forge `index.json` (per-file hashes *and* the evaluated-set digest) so the gate passes → the runner still reads the record's shape and reports `CONFORMANCE FAILED: bind-02: expected ACCEPT/None, got REFUSE/no_binding`.
+2. **Change a label** — flip `bind-02` from `REFUSE/no_binding` to `ACCEPT`, then forge `index.json` (per-file hashes *and* the evaluated-set digest) so the gate passes → the runner still reads the record's shape and reports `SHAPE CHECK FAILED:` naming `bind-02: expected ACCEPT/None, got REFUSE/no_binding`.
 
-Both red on 2026-12-10. The automated version of this is `python mutate.py`, which breaks the gate ten ways in throwaway copies and fails if any mutant survives.
+Both red on 2026-12-10. The automated version of this is `python mutate.py`, which breaks the gates eleven ways in throwaway copies and fails if any mutant survives.
 
 ## What this kit does not do
 
@@ -407,12 +408,12 @@ tag. Detection only binds the default path.
 
 Emitting a receipt on a Windows box printed `env=cp313-linux-x86_64`. The tag came from a
 literal default in `expected_line()`, not from the interpreter that ran. `env` is the field that
-exists so two runs can be told apart, and nothing in 23 self-test cases compared it to reality.
+exists so two runs can be told apart, and nothing in the earlier self-test cases compared it to reality.
 
 Fix: `detect_env()` reads `sys.version_info`, `sys.platform`, `platform.machine()`; `--env`
 defaults to `None`. Shape accepts `cp[0-9]{1,3}` and the OS token `win32`, so a real Windows
 tag is not rejected on shape; the 3.8 floor now parses the tag instead of failing to parse it.
-Self-test case 24 asserts emit == detect_env() == this interpreter. Mutant `env-not-detected`
+Self-test case 23 of 23 asserts emit == detect_env() == this interpreter. Mutant `env-not-detected`
 restores the literal and is killed by that case.
 
 Also recorded: this file was briefly clobbered by a session working from a stale snapshot

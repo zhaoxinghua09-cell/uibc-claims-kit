@@ -9,21 +9,25 @@ reason: the cases expecting False got False. The suite was green and the gate wa
 From 0.4.0 the same knife is applied to the coverage gate, because that gate decides what
 *counts as looked at* — a coverage check nobody has tried to fool is a number without a source.
 
-Six mutants, applied to a throwaway copy each time:
+Eleven mutants (7 receipt, 3 coverage, 1 ed25519), applied to a throwaway copy each time:
 
   receipt_check.py
     always-accept    check() returns True for everything
     always-refuse    check() returns False for everything
     ignore-actor     check() forgets the maintainer test (own dry run becomes outside)
+    env-not-detected the env tag goes back to a typed literal
+    sig-always-ok / sig-absent-ok-when-required / sig-ignore-key-birth
   coverage.py
     cov-always-covered   the gate never reports INCOMPLETE_COVERAGE
     cov-absent-clean     ABSENT/REFUSE is filed as a clean pass
     cov-ignore-drift     the pinned corpus digest is never compared
+  ed25519_ref.py
+    ed-always-valid      verify() returns True for everything
 
 A mutant is *killed* when at least one case changes its verdict. A survivor means the cases
 do not actually constrain that behaviour — the suite is decorative there.
 
-    python mutate.py            run all six
+    python mutate.py            run all eleven
     python mutate.py --json     same, machine-readable
 """
 import json

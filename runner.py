@@ -89,13 +89,32 @@ def main(argv):
                 print("  %-4s %-34s got=%s/%s want=%s/%s" % ("ok" if ok else "FAIL", rec["id"], got, reason, want, want_reason))
             if not ok:
                 fails.append("%s: expected %s/%s, got %s/%s" % (rec["id"], want, want_reason, got, reason))
+    # sha256_extra pins the gates and pages around the corpus. Until 2026-12-11
+    # nothing read it, so four doc/version commits left five of its hashes stale
+    # while every gate stayed green. A pin nobody checks is a comment.
+    pins = idx.get("sha256_extra")
+    if not isinstance(pins, dict) or not pins:
+        fails.append("sha256_extra missing or empty: no pin is not a pass")
+        pins = {}
+    for required in ("runner.py", "check_all.py", "receipt_check.py", "cases_ext.py",
+                     "coverage.py", "mutate.py", "test_ed25519.py", "ed25519_ref.py"):
+        if required not in pins:
+            fails.append("%s: gate not pinned in sha256_extra" % required)
+    for path, want in sorted(pins.items()):
+        p = os.path.realpath(os.path.join(HERE, path))
+        if os.path.commonpath([p, os.path.realpath(HERE)]) != os.path.realpath(HERE):
+            fails.append("%s: sha256_extra path escapes the kit dir" % path)
+        elif not os.path.isfile(p):
+            fails.append("%s: pinned in sha256_extra but missing" % path)
+        elif hashlib.sha256(open(p, "rb").read()).hexdigest() != want:
+            fails.append("%s: bytes differ from index sha256_extra (stale pin or edited file)" % path)
     digest = hashlib.sha256("".join(acc).encode("utf-8")).hexdigest()
     print("files: %d  records: %d  checks: %d" % (len(acc), total_checks, total_checks))
     print("evaluated-set digest: sha256:" + digest)
     if idx.get("evaluated_set_digest", "").split(":")[-1] != digest:
         fails.append("evaluated-set digest does not match index")
     if fails:
-        print("CONFORMANCE FAILED:")
+        print("SHAPE CHECK FAILED:")
         for f in fails:
             print("  -", f)
         return 1
